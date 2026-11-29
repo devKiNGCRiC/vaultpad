@@ -7,15 +7,29 @@
          "Only load scripts and other files that come from this app itself."
          If an attacker ever got text into the page, it couldn't load
          outside code. Electron's security guide recommends this. -->
-    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'" />
 
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
     <!-- The <title> becomes the window's title bar text. -->
     <title>VaultPad</title>
+
+    <!-- Our own styles -->
+    <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
-    <h1>Hello, VaultPad 👋</h1>
-    <p>My first desktop app.</p>
+    <!-- The app's skeleton: three areas. We fill them with JavaScript. -->
+    <div id="app">
+        <aside id="sidebar">
+            <h2 class="sidebar-title">Notes</h2>
+
+        </aside>
+        <main id="editor"></main>
+        <footer id="statusbar">Loading...</footer>
+    </div>
+    
+     <!-- The file esbuild builds for us. "../" because index.html is inside src/
+        and dist/ is next to src/. Placed at the END of <body> so the elements above already exist when the script runs. -->
+    <script src="../dist/renderer.js"></script>
 </body>
 </html>

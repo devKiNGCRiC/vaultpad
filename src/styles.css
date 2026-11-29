@@ -1,0 +1,62 @@
+/* styles.css - layout only for now*/
+
+/* Make every element's width include its padding and order (saner sizing) */
+
+* {
+    box-sizing: border-box;
+}
+
+/* Let the page fill the whole window, with no default browser margins. */
+html,
+body {
+    height: 100%;
+    margin: 0;
+}
+
+body {
+    font-family: 'Segoe UI', system-ui, sans-serif; /* Windows' own UI font */
+    background: #fafafa;
+    color: #222;
+}
+
+/* CSS Grid: 2 columns (sidebar | editor) and 2 rows (content | status bar).
+   grid-template-areas draws the layout as a little "picture". */
+#app {
+    height: 100%;
+    display: grid;
+    grid-template-columns: 220px 1fr;   /* sidebar 220px, editor takes the rest (1fr) */
+    grid-template-rows: 1fr auto;       /* content fills, status bar is as tall as its text */
+    grid-template-areas: 
+        'sidebar editor'
+        'status  status';
+}
+
+#sidebar {
+    grid-area: sidebar;
+    border-right: 1px solid #ddd;
+    padding: 12px;
+    overflow-y: auto;   /* scroll if the list gets long */
+}
+
+.sidebar-title {
+    margin: 0 0 8px;
+    font-size: 13px;
+    text-transform: uppercase;
+    letter-spacing: 0.05;
+    color: #777;
+}
+
+#editor {
+    grid-area: editor;
+    overflow: 4px 12px;
+    font-size: 12px;
+    border-top: 1px solid #ddd;
+    color: #555;
+}
+
+/* CodeMirror's outer element. Including .cm-editor in the selector gives our rule
+   the same priority as CodeMirror's own styles (recommended in their docs). */
+#editor .cm-editor {
+    height: 100%;
+    font-size: 15px;
+}
