@@ -11,7 +11,6 @@ const path = require('node:path');
 const os = require('node:os');                  // to find the system's temp folder
 
 const { createNotesStore } = require('../main/notes-store.js');
-const { title } = require('node:process');
 
 // Helper: a fresh store in a fresh temp folder, deleted after the test.
 // `t` is the test's "context" object; t.after() registers clean-up code.
@@ -100,7 +99,7 @@ test('readState returns defaults when there is no state file', async (t) => {
     const { store } = await makeStore(t);
 
     assert.deepEqual(await store.readState(), {
-        lastNodeId: null,
+        lastNoteId: null,
         theme: 'light',
         drafts: [],
     });
@@ -109,7 +108,7 @@ test('readState returns defaults when there is no state file', async (t) => {
 
 test('writeState then readState round-trips', async (t) => {
     const { store } = await makeStore(t);
-    const state = { lastNodeId: 'a', theme: 'dark', drafts: [] };
+    const state = { lastNoteId: 'a', theme: 'dark', drafts: [] };
 
     await store.writeState(state);
     assert.deepEqual(await store.readState(), state);

@@ -3,7 +3,6 @@
 
 const { ipcMain } = require('electron');
 const crypto = require('node:crypto');   // Node's built-in crypto — here just for random ids
-const { title } = require('node:process');
 
 // The page decides WHAT to save, but main decides the SHAPE of what gets written.
 // We build a brand-new object with only the fields we expect, each converted to the right type.
@@ -42,7 +41,7 @@ function registerIpc(store) {
     ipcMain.handle('notes:create', async (_event, title) => {
         const note = cleanNote({
             id: crypto.randomUUID(),
-            title: typeof title === 'string' && title.trim() ? title.trim : 'Untitled',
+            title: typeof title === 'string' && title.trim() ? title.trim() : 'Untitled',
         });
         await store.write(note);
         return note;

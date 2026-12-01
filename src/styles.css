@@ -42,13 +42,19 @@ body {
     margin: 0 0 8px;
     font-size: 13px;
     text-transform: uppercase;
-    letter-spacing: 0.05;
+    letter-spacing: 0.05em;
     color: #777;
 }
 
 #editor {
     grid-area: editor;
-    overflow: 4px 12px;
+    overflow: hidden;
+    min-width: 0;
+}
+
+#statusbar {
+    grid-area: status;
+    padding: 4px 12px;
     font-size: 12px;
     border-top: 1px solid #ddd;
     color: #555;

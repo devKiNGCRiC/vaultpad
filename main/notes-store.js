@@ -18,7 +18,7 @@ const SAFE_ID = /^[A-Za-z0-9-]+$/;
  * never a half-written one.
 */
 async function writeAtomic(file, data) {
-    const tmp = `${file}.temp`;
+    const tmp = `${file}.tmp`;
     await fs.writeFile(tmp, data, 'utf8');
     await fs.rename(tmp, file);
 }
@@ -26,7 +26,7 @@ async function writeAtomic(file, data) {
 // A function (not a shared object) so every caller gets a NEW drafts array.
 // If we shared one object, changing one result's drafts would change them all.
 function defaultState() {
-    return { lastNodeId: null, theme: 'light', drafts: []};
+    return { lastNoteId: null, theme: 'light', drafts: []};
 }
 
 /**
@@ -70,7 +70,7 @@ function createNotesStore(baseDir) {
                     });
                 }catch (err) {
                     // One broken file must not hide all the other notes.
-                    console.warn(`Skipping unreadable note file $(name): ${err.message}`);
+                    console.warn(`Skipping unreadable note file ${name}: ${err.message}`);
                 }
             }
 
