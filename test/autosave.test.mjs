@@ -30,7 +30,7 @@ test('saves once after the delay', async () => {
     assert.equal(c.calls, 1);
 });
 
-test('many quick pokes cause only one save (debounce', async () => {
+test('many quick pokes cause only one save (debounce)', async () => {
     const c = makeCounter();
     const autosaver = createAutosaver(c.save, 20);
 

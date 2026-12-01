@@ -1,6 +1,6 @@
-/* styles.css - layout only for now*/
+/* styles.css - layout only for now. Lesson 10 makes it stylish. */
 
-/* Make every element's width include its padding and order (saner sizing) */
+/* Make every element's width include its padding and border (saner sizing) */
 
 * {
     box-sizing: border-box;

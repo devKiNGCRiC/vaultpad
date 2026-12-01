@@ -6,7 +6,9 @@
     <!-- Content Security Policy (CSP): a security rule for this page.
          "Only load scripts and other files that come from this app itself."
          If an attacker ever got text into the page, it couldn't load
-         outside code. Electron's security guide recommends this. -->
+         outside code. Electron's security guide recommends this.
+         style-src 'unsafe-inline' lets CodeMirror create its styles while running;
+         that's acceptable because CSS can change how things look but can't run code. -->
     <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'" />
 
     <meta name="viewport" content="width=device-width, initial-scale=1.0">

@@ -21,7 +21,7 @@ async function makeStore(t) {
     return { store: createNotesStore(dir), dir };
 }
 
-// Helper: a complete node object with sensible defaults.
+// Helper: a complete note object with sensible defaults.
 function makeNote(id, updatedAt = '2026-11-30T10:00:00.000Z') {
     return {
         id,

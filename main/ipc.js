@@ -9,7 +9,7 @@ const crypto = require('node:crypto');   // Node's built-in crypto — here just
 // Anything extra the page sent is simply dropped.
 function cleanNote(input) {
     return {
-        id: String(input.id),                                   // the stor validates it
+        id: String(input.id),                                   // the store validates it
         title: String(input.title ?? 'Untitled').slice(0,200),
         language: String(input.language ?? 'plain'),
         updatedAt: new Date().toISOString(),                    // main sets the time, not the page

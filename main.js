@@ -1,6 +1,6 @@
-// main.js - the "main process": Electron start here.
+// main.js - the "main process": Electron starts here.
 // This is Node.js code: it can use the computer (files, windows),
-// but it has no web pages of it's own
+// but it has no web page of its own.
 
 // Pull in three things from Electron:
 // app            → controls the whole application's life (start, quit) 
@@ -8,7 +8,7 @@
 // ipcMain        → listens for messages from the bridge
 const { app, BrowserWindow, ipcMain } = require('electron');
 
-// Node's built-in helper for building files paths that work on any OS.
+// Node's built-in helper for building file paths that work on any OS.
 const path = require('node:path');
 
 const { createNotesStore } = require('./main/notes-store.js');
@@ -25,7 +25,7 @@ function createWindow() {
         show: false,        // stay hidden until the page is drawn (avoids a white flash)
         backgroundColor: '#fafafa',
 
-        // webPreference = security settings for the web page inside the window.
+        // webPreferences = security settings for the web page inside the window.
         // These three lines are the most important security decision in the app.
         webPreferences: {
             preload: path.join(__dirname, 'preload.js'),    // load our bridge into the page before the page's own code runs 
@@ -68,25 +68,25 @@ function saveBeforeClose(win) {
             win.close();                                            // close for real this time
         };
 
-         // Safety net: if the page is frozen and never answers, close anyway.
-         const timer = setTimeout(finish, 2000);
+        // Safety net: if the page is frozen and never answers, close anyway.
+        const timer = setTimeout(finish, 2000);
 
-         ipcMain.once('app:close-ready', finish);       // wait fot the page's "done"
-         win.webContents.send('app:before-close');      // tell the page "save now!" 
+        ipcMain.once('app:close-ready', finish);       // wait for the page's "done"
+        win.webContents.send('app:before-close');      // tell the page "save now!"
     });
 }
 
 // Electron needs a moment to start up. whenReady() is a Promise that
 // resolves when it's safe to create windows. Then we create ours.
 app.whenReady().then(() => {
-    //  notes live in Electron's per-user folder: %APPDATA%\vaultpad
+    // Notes live in Electron's per-user folder: %APPDATA%\vaultpad
     const store = createNotesStore(app.getPath('userData'));
     registerIpc(store);
 
     createWindow();
 
-    //macOS only: clicking the dock icon with no windows open should reopen one.
-    // (Harmless on Windows, and it keeps te app cross-platform.)
+    // macOS only: clicking the dock icon with no windows open should reopen one.
+    // (Harmless on Windows, and it keeps the app cross-platform.)
     app.on('activate', () => {
         if(BrowserWindow.getAllWindows().length === 0) createWindow();
     });
