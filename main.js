@@ -11,6 +11,9 @@ const { app, BrowserWindow, ipcMain } = require('electron');
 // Node's built-in helper for building files paths that work on any OS.
 const path = require('node:path');
 
+const { createNotesStore } = require('./main/notes-store.js');
+const { registerIpc } = require('./main/ipc.js');
+
 // A function that creates our main window.
 // We put it in a function so we can call it again if needed.
 function createWindow() {
@@ -40,14 +43,45 @@ function createWindow() {
     win.once('ready-to-show', () => {
         win.show();
     });
+
+    saveBeforeClose(win);
+}
+
+// Don't let the window close until the page has saved.
+function saveBeforeClose(win) {
+    let closing = false;        // are we already waiting for the page?
+    let readyToClose = false;   // has the page said "done" (or did we give up waiting) ?
+
+    // 'close' fires when the user clicks ✕ — BEFORE the window actually closes.
+    win.on('close', (event) => {
+        if (readyToClose) return;   // second time round: let it close normally
+
+        event.preventDefault();     // "not yet!" — cancels this close
+        if (closing) return;        // user clicked ✕ twice: we're already waiting
+        closing = true;
+
+        // Runs when the page answers OR after 2 seconds, whichever comes first.
+        const finish = () => {
+            clearTimeout(timer);                                    // stop the 2-second timer
+            ipcMain.removeListener('app:close-ready', finish);      // stop listening for "done" 
+            readyToClose = true;
+            win.close();                                            // close for real this time
+        };
+
+         // Safety net: if the page is frozen and never answers, close anyway.
+         const timer = setTimeout(finish, 2000);
+
+         ipcMain.once('app:close-ready', finish);       // wait fot the page's "done"
+         win.webContents.send('app:before-close');      // tell the page "save now!" 
+    });
 }
 
 // Electron needs a moment to start up. whenReady() is a Promise that
 // resolves when it's safe to create windows. Then we create ours.
 app.whenReady().then(() => {
-    // answer the 'app:ping' channel.
-    // Register handlers BEFORE creating the window, so they exist by the time the page starts sending messages.
-    ipcMain.handle('app:ping', () => 'pong');
+    //  notes live in Electron's per-user folder: %APPDATA%\vaultpad
+    const store = createNotesStore(app.getPath('userData'));
+    registerIpc(store);
 
     createWindow();
 

@@ -1,4 +1,4 @@
-// preload.js - the BRIDGE between the page and the main process.
+// preload.js — the bridge. The page can use exactly what's listed here, nothing more.
 
 // It runs before the page loads and is the ONLY code allowed to talk to the main process.
 // Whatever we put in the exposeInMainWorld() becomes available to the page as window.vaultpad - nothing else gets through.
@@ -6,9 +6,35 @@
 const { contextBridge, ipcRenderer } = require('electron');
 
 contextBridge.exposeInMainWorld('vaultpad', {
-    // ping() sends a message on the 'app:ping' channel and returns a Promise that resolves with whatever main.js answers.
+    // Notes: each function sends one message on one channel and returns a Promise.
+    notes: {
+        list: () => ipcRenderer.invoke('notes:list'),
+        get: (id) => ipcRenderer.invoke('notes:get', id),
+        create: (title) => ipcRenderer.invoke('notes:create', title),
+        save: (note) => ipcRenderer.invoke('notes:save', note),
+    },
 
-    // We wrap invoke() in our own small function on purpose: the page gets "ping", NOT ipcRenderer itself. 
-    // If we exposed ipcRenderer, the page could send ANY message on ANY channel — that would defeat the whole bridge.
-    ping: () => ipcRenderer.invoke('app:ping'),
-})
+    // App settings.
+    state: {
+        get: () => ipcRenderer.invoke('state:get'),
+        set: (partial) => ipcRenderer.invoke('state:set', partial),
+    },
+
+    // The page gives us an async function to run before the window closes.
+    // When main says 'app:before-close', we run it, then reply 'app:close-ready'.
+    //
+    // Notice: the page's callback never receives Electron's event object —
+    // passing that through the bridge would leak access we don't want the page to have.
+    onBeforeClose: (callback) => {
+        ipcRenderer.on('app:before-close', async () => {
+            try {
+                await callback();
+            } catch (err) {
+                console.error('Saving before close failed: ', err);
+            } finally {
+                // finally ALWAYS runs — success or error — so the window can always close.
+                ipcRenderer.send('app:close-ready');
+            }
+        });
+    },
+});
