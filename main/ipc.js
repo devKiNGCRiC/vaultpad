@@ -7,10 +7,17 @@ const crypto = require('node:crypto');   // Node's built-in crypto — here just
 // The page decides WHAT to save, but main decides the SHAPE of what gets written.
 // We build a brand-new object with only the fields we expect, each converted to the right type.
 // Anything extra the page sent is simply dropped.
+
+// One place for the title rules: trimmed, max 200 characters, never empty.
+function cleanTitle(value) {
+    const title = typeof value === 'string' ? value.trim() : '';
+    return title ? title.slice(0, 200) : 'Untitled';
+}
+
 function cleanNote(input) {
     return {
         id: String(input.id),                                   // the store validates it
-        title: String(input.title ?? 'Untitled').slice(0,200),
+        title: cleanTitle(input.title),
         language: String(input.language ?? 'plain'),
         updatedAt: new Date().toISOString(),                    // main sets the time, not the page
         locked: false,
@@ -39,10 +46,7 @@ function registerIpc(store) {
 
     // A new, empty note with a random unique id like "3f2a9c1e-…".
     ipcMain.handle('notes:create', async (_event, title) => {
-        const note = cleanNote({
-            id: crypto.randomUUID(),
-            title: typeof title === 'string' && title.trim() ? title.trim() : 'Untitled',
-        });
+        const note = cleanNote({ id: crypto.randomUUID(), title });
         await store.write(note);
         return note;
     });
@@ -53,6 +57,17 @@ function registerIpc(store) {
         await store.write(clean);
         return { updatedAt: clean.updatedAt };
     });
+
+    // Rename: read the notes from disk, change only its title, save it back
+    ipcMain.handle('notes:rename', async (_event, id, title) => {
+        const note = await store.read(id);
+        const clean = cleanNote({ ...note, title });
+        await store.write(clean);
+        return { title: clean.title, updatedAt: clean.updatedAt };
+    });
+
+    // Delete a note's file
+    ipcMain.handle('notes:remove', (_event, id) => store.remove(id));
 
     // App settings.
     ipcMain.handle('state:get', () => store.readState());

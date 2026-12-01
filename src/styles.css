@@ -66,3 +66,94 @@ body {
     height: 100%;
     font-size: 15px;
 }
+
+/* ---- Sidebar ---------------------------------------------------------- */
+
+/* Title on the left, + New button on the right. */
+.sidebar-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 8px;
+}
+
+.sidebar-header .sidebar-title {
+    margin: 0;      /* the header handles spacing now */
+}
+
+#new-note {
+    font: inherit;      /* buttons don't inherit the page font by default */
+    font-size: 12px;
+    padding: 2px 8px;
+    border: 1px solid #ccc;
+    border-radius: 4px;
+    background: #fff;
+    cursor: pointer;
+}
+
+#new-note:hover {
+    background: #eee;
+}
+
+/* Remove the list's default bullets and indentation. */
+#note-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+}
+
+.note-item {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    padding: 6px 8px;
+    border-radius: 4px;
+    cursor: pointer;
+    font-size: 14px;
+}
+
+.note-item:hover {
+    background: #eee;
+}
+
+/* The open note: tinted background + a coloured bar on the left. */
+.note-item.active {
+    background: #e3ecfa;
+    box-shadow: inset 3px 0 0 #3b6fd4;
+}
+
+/* Long titles end with "…" instead of wrapping or overflowing. */
+.note-title {
+    flex: 1;        /* Long titles end with "…" instead of wrapping or overflowing. */
+    min-width: 0;   /* allow shrinking below the text's width (needed for the …) */
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+
+/* The × is invisible until you hover over its note. */
+.note-delete {
+    visibility: hidden;
+    border: none;
+    background: none;
+    font-size: 16px;
+    line-height: 1;
+    color: #999;
+    cursor: pointer;
+    padding: 0 2px;
+}
+
+.note-item:hover .note-delete {
+    visibility: visible;
+}
+
+.note-delete:hover {
+    color: #c62828;
+}
+
+.note-rename {
+    flex: 1;
+    min-width: 0;
+    font: inherit;
+    padding: 1px 4px;
+}

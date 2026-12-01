@@ -12,6 +12,8 @@ contextBridge.exposeInMainWorld('vaultpad', {
         get: (id) => ipcRenderer.invoke('notes:get', id),
         create: (title) => ipcRenderer.invoke('notes:create', title),
         save: (note) => ipcRenderer.invoke('notes:save', note),
+        rename: (id, title) => ipcRenderer.invoke('notes:rename', id, title),
+        remove: (id) => ipcRenderer.invoke('notes:remove', id),
     },
 
     // App settings.
