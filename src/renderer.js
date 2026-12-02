@@ -1,4 +1,4 @@
-// src/renderer.js — the page's main code (the "renderer"). Connects editor + autosave + bridge.
+// src/renderer.js — the page's main code (the "renderer"). Connects editor + autosave + sidebar + bridge.
 // esbuild starts here and follows every import to build dist/renderer.js.
 
 import { createEditor } from "./editor/setup.js";
@@ -6,7 +6,7 @@ import { createAutosaver } from "./autosave.js";
 import { renderSidebar } from "./sidebar.js";
 
 const api = window.vaultpad;    // shorter name for the bridge
-// Grab the two elements from index.html we need to control.
+// Grab the elements from index.html we need to control.
 const editorEl = document.getElementById('editor');
 const statusEl = document.getElementById('statusbar');
 const listEl = document.getElementById('note-list');
@@ -162,17 +162,17 @@ document.addEventListener('keydown', (event) => {
 
 async function start() {
     const state = await api.state.get();
-    let notes = await api.notes.list();
+    let list = await api.notes.list();
 
     // Very first launch: no notes yet → make one.
-    if (notes.length === 0) {
+    if (list.length === 0) {
         const first = await api.notes.create('Welcome');
-        notes = [first];
+        list = [first];
     }
 
     // Reopen the note from last time — if it still exists. Otherwise the newest.
-    const lastStillExists = notes.some((n) => n.id === state.lastNoteId);
-    await openNote(lastStillExists ? state.lastNoteId : notes[0].id);
+    const lastStillExists = list.some((n) => n.id === state.lastNoteId);
+    await openNote(lastStillExists ? state.lastNoteId : list[0].id);
 }
 
 // When the window is closing: save immediately (main waits for this).

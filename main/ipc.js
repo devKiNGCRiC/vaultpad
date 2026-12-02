@@ -58,7 +58,7 @@ function registerIpc(store) {
         return { updatedAt: clean.updatedAt };
     });
 
-    // Rename: read the notes from disk, change only its title, save it back
+    // Rename: read the note from disk, change only its title, save it back.
     ipcMain.handle('notes:rename', async (_event, id, title) => {
         const note = await store.read(id);
         const clean = cleanNote({ ...note, title });

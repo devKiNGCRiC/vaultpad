@@ -124,7 +124,7 @@ body {
 
 /* Long titles end with "…" instead of wrapping or overflowing. */
 .note-title {
-    flex: 1;        /* Long titles end with "…" instead of wrapping or overflowing. */
+    flex: 1;        /* take all the space the × doesn't need */
     min-width: 0;   /* allow shrinking below the text's width (needed for the …) */
     overflow: hidden;
     white-space: nowrap;
