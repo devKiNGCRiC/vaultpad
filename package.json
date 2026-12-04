@@ -1,25 +1,54 @@
 {
   "name": "vaultpad",
+  "productName": "VaultPad",
   "version": "1.0.0",
-  "description": "",
+  "description": "A stylish, secure notepad for Windows: notes, code, highlights, bookmarks and password-locked notes.",
   "main": "main.js",
-  "directories": {
-    "doc": "docs"
-  },
   "scripts": {
     "build": "esbuild src/renderer.js --bundle --outfile=dist/renderer.js --format=iife --sourcemap",
     "start": "npm run build && electron .",
-    "test": "node --test"
+    "test": "node --test",
+    "icon": "node scripts/make-icon.js",
+    "dist": "npm run build && electron-builder --win"
   },
   "keywords": [],
-  "author": "",
+  "author": "devKiNGCRiC",
   "license": "ISC",
   "type": "commonjs",
-  "devDependencies": {
-    "electron": "45.5.0",
-    "esbuild": "0.28.2"
+  "build": {
+    "appId": "com.devkingcric.vaultpad",
+    "productName": "VaultPad",
+    "directories": {
+      "output": "release",
+      "buildResources": "build"
+    },
+    "files": [
+      "main.js",
+      "preload.js",
+      "main/**/*.js",
+      "src/index.html",
+      "src/styles.css",
+      "dist/renderer.js",
+      "package.json"
+    ],
+    "win": {
+      "target": [
+        "nsis",
+        "portable"
+      ],
+      "icon": "build/icon.png"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "artifactName": "VaultPad-Setup-${version}.${ext}"
+    },
+    "portable": {
+      "artifactName": "VaultPad-Portable-${version}.${ext}"
+    }
   },
-  "dependencies": {
+  "devDependencies": {
     "@codemirror/commands": "6.11.2",
     "@codemirror/lang-css": "6.3.1",
     "@codemirror/lang-html": "6.4.12",
@@ -32,6 +61,9 @@
     "@codemirror/state": "6.7.6",
     "@codemirror/view": "6.44.2",
     "@lezer/highlight": "1.2.5",
-    "codemirror": "6.0.2"
+    "codemirror": "6.0.2",
+    "electron": "45.5.0",
+    "electron-builder": "26.18.0",
+    "esbuild": "0.28.2"
   }
 }
