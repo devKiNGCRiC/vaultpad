@@ -14,6 +14,8 @@ const path = require('node:path');
 const { createNotesStore } = require('./main/notes-store.js');
 const { registerIpc } = require('./main/ipc.js');
 
+const { buildMenu } = require('./main/menu.js'); // NEW — next to the other requires
+
 // A function that creates our main window.
 // We put it in a function so we can call it again if needed.
 function createWindow() {
@@ -45,6 +47,7 @@ function createWindow() {
     });
 
     saveBeforeClose(win);
+    buildMenu(win); // NEW
 }
 
 // Don't let the window close until the page has saved.

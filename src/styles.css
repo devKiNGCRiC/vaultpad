@@ -96,7 +96,9 @@ body {
 }
 
 /* Remove the list's default bullets and indentation. */
-#note-list {
+/* Remove the lists' default bullets and indentation. */
+#note-list,
+#file-list {
     list-style: none;
     margin: 0;
     padding: 0;
@@ -156,4 +158,8 @@ body {
     min-width: 0;
     font: inherit;
     padding: 1px 4px;
+}
+
+#files-section {
+    margin-bottom: 16px;
 }

@@ -1,27 +1,53 @@
-// src/renderer.js — the page's main code (the "renderer"). Connects editor + autosave + sidebar + bridge.
+// src/renderer.js — the page's main code (the "renderer").
+// Connects editor + autosave + sidebar + menu + bridge.
 // esbuild starts here and follows every import to build dist/renderer.js.
 
-import { createEditor } from "./editor/setup.js";
-import { createAutosaver } from "./autosave.js";
-import { renderSidebar } from "./sidebar.js";
+import { createEditor } from './editor/setup.js';
+import { createAutosaver } from './autosave.js';
+import { renderSidebar, renderFileList } from './sidebar.js'; // CHANGED
 
-const api = window.vaultpad;    // shorter name for the bridge
+const api = window.vaultpad; // shorter name for the bridge
+
 // Grab the elements from index.html we need to control.
 const editorEl = document.getElementById('editor');
 const statusEl = document.getElementById('statusbar');
 const listEl = document.getElementById('note-list');
+const fileListEl = document.getElementById('file-list');       // NEW
+const filesSection = document.getElementById('files-section'); // NEW
 const newNoteBtn = document.getElementById('new-note');
 
-let currentNote = null;         // the full note object that's open right now
-let notes = [];                 // summaries of all notes, for the sidebar
-let saveState = 'Saved';        // text shown in the status bar
+// What's in the editor: EITHER a library note OR a disk file (never both).
+let currentNote = null; // the open note, or null
+let currentFile = null; // NEW: the open disk file, or null
+let openFiles = [];     // NEW: files opened from disk: { path, name, savedText, text }
+let notes = [];         // summaries of all notes, for the sidebar
+let saveState = 'Saved'; // text shown in the status bar
 
-// ---- Status bar ---------------------------------------------------------
+// ---- Small helpers (NEW) ------------------------------------------------
+
+// "C:\Users\me\Desktop\todo.txt" → "todo.txt"  (split on \ or /, take the last part)
+function fileNameOf(filePath) {
+    return filePath.split(/[\\/]/).pop();
+}
+
+// Does this file have changes that aren't saved to disk yet?
+// For the file in the editor, the editor holds the newest text.
+function isDirty(file) {
+    const text = file === currentFile ? editor.getText() : file.text;
+    return text !== file.savedText;
+}
+
+// ---- Status bar & window title ------------------------------------------
 
 function renderStatus() {
-    const title = currentNote ? currentNote.title : '';
+    // ?? = "if the left side is null/undefined, use the right side"
+    const name = currentNote?.title ?? currentFile?.name ?? '';
     const chars = editor.getText().length;
-    statusEl.textContent = `${title} · ${chars} characters · ${saveState}`;
+    statusEl.textContent = `${name} · ${chars} characters · ${saveState}`;
+
+    // NEW: the window's title bar, e.g. "todo.txt • — VaultPad"
+    const dirtyMark = currentFile && isDirty(currentFile) ? ' •' : '';
+    document.title = name ? `${name}${dirtyMark} — VaultPad` : 'VaultPad';
 }
 
 function setSaveState(text) {
@@ -29,15 +55,15 @@ function setSaveState(text) {
     renderStatus();
 }
 
-// one place to report unexpected errors.
+// One place to report unexpected errors.
 function showError(err) {
     console.error(err);
-    setSaveState('Error ⚠ (see DevTools console)')
+    setSaveState('Error ⚠ (see DevTools console)');
 }
 
-// ---- Sidebar (NEW) ------------------------------------------------------
+// ---- Sidebar ------------------------------------------------------------
 
-// Reload the summaries from disk and redraw the list.
+// Reload the note summaries from disk and redraw both lists.
 async function refreshSidebar() {
     notes = await api.notes.list();
     renderSidebar(listEl, notes, currentNote?.id, {
@@ -45,17 +71,26 @@ async function refreshSidebar() {
         onRename: (id, title) => renameNote(id, title).catch(showError),
         onDelete: (id) => deleteNote(id).catch(showError),
     });
+    renderFiles();
 }
 
-// (?. = "optional chaining": if currentNote is null, the result is undefined instead of an error)
+// NEW: redraw only the "Open files" list (cheap — no disk access).
+function renderFiles() {
+    filesSection.hidden = openFiles.length === 0;
+    const items = openFiles.map((f) => ({ path: f.path, name: f.name, dirty: isDirty(f) }));
+    renderFileList(fileListEl, items, currentFile?.path, {
+        onSelect: (path) => selectFile(path),
+        onClose: (path) => closeFile(path).catch(showError),
+    });
+}
 
-// ---- Saving -------------------------------------------------------------
+// ---- Saving notes -------------------------------------------------------
 
 // The function autosave calls. Sends the open note's text to main.
 async function saveCurrentNote() {
     if (!currentNote) return;
-    setSaveState('Saving...');
-    const note = { ...currentNote, text: editor.getText() };    // copy, with the latest text
+    setSaveState('Saving…');
+    const note = { ...currentNote, text: editor.getText() }; // copy, with the latest text
     try {
         const { updatedAt } = await api.notes.save(note);
         currentNote = { ...note, updatedAt };
@@ -63,7 +98,7 @@ async function saveCurrentNote() {
         await refreshSidebar(); // the newest note moves to the top
     } catch (err) {
         setSaveState('Save failed ⚠');
-        throw err;      // re-throw so autosave knows it failed and retries later
+        throw err; // re-throw so autosave knows it failed and retries later
     }
 }
 
@@ -72,22 +107,42 @@ const autosaver = createAutosaver(saveCurrentNote, 1000);
 // ---- Editor -------------------------------------------------------------
 
 const editor = createEditor(editorEl, {
+    // CHANGED: notes autosave; files only get marked as changed.
     onChange: () => {
-        setSaveState('Editing...');
-        autosaver.poke();           // restart the 1-second countdown
+        if (currentNote) {
+            setSaveState('Editing…');
+            autosaver.poke(); // restart the 1-second countdown
+        } else if (currentFile) {
+            setSaveState(isDirty(currentFile) ? 'Unsaved changes' : 'Saved ✓');
+            renderFiles(); // update the • in the sidebar
+        }
     },
 });
 
-// ---- Opening, creating, renaming, deleting ------------------------------
+// ---- Switching what's in the editor (NEW) -------------------------------
+
+// Before showing something else: save/remember whatever is in the editor now.
+async function leaveCurrent() {
+    if (currentNote) {
+        await autosaver.flush(); // notes: save now
+        currentNote = null;
+    }
+    if (currentFile) {
+        currentFile.text = editor.getText(); // files: keep unsaved edits in memory
+        currentFile = null;
+    }
+}
+
+// ---- Notes --------------------------------------------------------------
 
 async function openNote(id) {
-    await autosaver.flush();                // save the current note FIRST 
-    currentNote = await api.notes.get(id);  // load the new one
+    await leaveCurrent();                    // CHANGED (was: autosaver.flush())
+    currentNote = await api.notes.get(id);   // load the new one
     editor.setText(currentNote.text);
-    await api.state.set({ lastNoteId: id });   // remember it for next launch
+    await api.state.set({ lastNoteId: id }); // remember it for next launch
     setSaveState('Saved ✓');
-    await refreshSidebar();                 // highlight the new active note
-    editor.view.focus();                    // put the cursor in the editor
+    await refreshSidebar();                  // highlight the new active item
+    editor.view.focus();                     // put the cursor in the editor
 }
 
 // Clicking the note that's already open does nothing.
@@ -99,6 +154,20 @@ function selectNote(id) {
 async function createNote() {
     const note = await api.notes.create();
     await openNote(note.id);
+}
+
+// NEW (moved out of start()): open the last-used note, or the newest,
+// or create one if there are none. Used at start-up and after closing a file.
+async function openDefaultNote() {
+    const state = await api.state.get();
+    let list = await api.notes.list();
+
+    if (list.length === 0) {
+        list = [await api.notes.create('Welcome')];
+    }
+
+    const lastStillExists = list.some((n) => n.id === state.lastNoteId);
+    await openNote(lastStillExists ? state.lastNoteId : list[0].id);
 }
 
 async function renameNote(id, title) {
@@ -145,40 +214,131 @@ async function deleteNote(id) {
     }
 }
 
-// ---- Buttons & shortcuts (NEW) ------------------------------------------
+// ---- Disk files (NEW) ---------------------------------------------------
+
+// Show an already-opened file in the editor.
+async function showFile(file) {
+    await leaveCurrent();
+    currentFile = file;
+    editor.setText(file.text);
+    setSaveState(isDirty(file) ? 'Unsaved changes' : 'Saved ✓');
+    await refreshSidebar();
+    editor.view.focus();
+}
+
+function selectFile(path) {
+    if (currentFile && currentFile.path === path) return;
+    const file = openFiles.find((f) => f.path === path);
+    if (file) showFile(file).catch(showError);
+}
+
+// Ctrl+O: ask main to show the Open dialog and read the file.
+async function openFileFromDisk() {
+    const result = await api.files.open(); // null = cancelled, or main already showed an error
+    if (!result) return;
+
+    // Opening a file that's already open just switches to it.
+    let file = openFiles.find((f) => f.path === result.path);
+    if (!file) {
+        file = {
+            path: result.path,
+            name: fileNameOf(result.path),
+            savedText: result.text, // what's on disk
+            text: result.text,      // what's being edited (kept while the file isn't shown)
+        };
+        openFiles.push(file);
+    }
+    await showFile(file);
+}
+
+// Write the open file to disk. targetPath null → main shows "Save As".
+async function saveFileTo(targetPath) {
+    const file = currentFile;
+    const text = editor.getText(); // capture NOW — typing may continue while we wait
+    const savedPath = await api.files.save({ path: targetPath, text, suggestedName: file.name });
+    if (!savedPath) return; // cancelled, or main already showed an error
+
+    file.path = savedPath; // may be new after Save As
+    file.name = fileNameOf(savedPath);
+    file.savedText = text;
+    file.text = text;
+    setSaveState('Saved ✓');
+    renderFiles();
+}
+
+// Ctrl+S
+async function save() {
+    if (currentNote) {
+        await autosaver.flush(); // notes save themselves; Ctrl+S just does it right now
+    } else if (currentFile) {
+        await saveFileTo(currentFile.path);
+    }
+}
+
+// Ctrl+Shift+S
+async function saveAs() {
+    if (currentNote) {
+        // Export: write the note's text to a file. The note stays in the library.
+        const savedPath = await api.files.save({
+            path: null,
+            text: editor.getText(),
+            suggestedName: `${currentNote.title}.txt`,
+        });
+        if (savedPath) setSaveState(`Exported to ${fileNameOf(savedPath)} ✓`);
+    } else if (currentFile) {
+        await saveFileTo(null);
+    }
+}
+
+// × on a file, or Ctrl+W.
+async function closeFile(path) {
+    const file = openFiles.find((f) => f.path === path);
+    if (!file) return;
+    if (isDirty(file) && !confirm(`"${file.name}" has unsaved changes.\nClose it and lose them?`)) {
+        return;
+    }
+
+    const wasShown = file === currentFile;
+    if (wasShown) currentFile = null; // so leaveCurrent() won't keep its text
+    openFiles = openFiles.filter((f) => f !== file);
+
+    if (wasShown) {
+        await openDefaultNote(); // the editor needs something to show
+    } else {
+        renderFiles();
+    }
+}
+
+// ---- Menu & buttons (NEW) -----------------------------------------------
+
+// Menu action name → what to do. Unknown names are ignored.
+const menuActions = {
+    'new-note': () => createNote(),
+    'open-file': () => openFileFromDisk(),
+    save: () => save(),
+    'save-as': () => saveAs(),
+    'close-file': () => (currentFile ? closeFile(currentFile.path) : undefined),
+    undo: () => editor.undo(),
+    redo: () => editor.redo(),
+    find: () => editor.openSearch(),
+};
+
+api.onMenu((action) => {
+    const run = menuActions[action];
+    // Promise.resolve(…) turns any result (Promise or not) into a Promise, so .catch works.
+    if (run) Promise.resolve(run()).catch(showError);
+});
 
 newNoteBtn.addEventListener('click', () => createNote().catch(showError));
 
-// Ctrl+N anywhere in the window → new note.
-// (Lesson 5 moves shortcuts into a real app menu.)
-document.addEventListener('keydown', (event) => {
-    if (event.ctrlKey && event.key.toLowerCase() === 'n') {
-        event.preventDefault();     // stop any built-in Ctrl+N behaviour
-        createNote().catch(showError);
-    }
-});
+// REMOVED: the Ctrl+N keydown listener — the menu's accelerator handles Ctrl+N now.
 
 // ---- Start-up -----------------------------------------------------------
-
-async function start() {
-    const state = await api.state.get();
-    let list = await api.notes.list();
-
-    // Very first launch: no notes yet → make one.
-    if (list.length === 0) {
-        const first = await api.notes.create('Welcome');
-        list = [first];
-    }
-
-    // Reopen the note from last time — if it still exists. Otherwise the newest.
-    const lastStillExists = list.some((n) => n.id === state.lastNoteId);
-    await openNote(lastStillExists ? state.lastNoteId : list[0].id);
-}
 
 // When the window is closing: save immediately (main waits for this).
 api.onBeforeClose(() => autosaver.flush());
 
-start().catch((err) => {
+openDefaultNote().catch((err) => {
     console.error(err);
-    statusEl.textContent = 'Could not load notes ⚠ (see DevTools console)'
-})
+    statusEl.textContent = 'Could not load notes ⚠ (see DevTools console)';
+});

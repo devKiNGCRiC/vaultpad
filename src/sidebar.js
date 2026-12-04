@@ -84,3 +84,39 @@ function startRename(titleEl, note, onRename) {
     input.addEventListener('blur', () => finish(true));     // clicked elsewhere → save
     input.addEventListener('click', (event) => event.stopPropagation());    // don't trigger the item's click
 }
+
+/**
+ * Draw the "Open files" list.
+ * @param {HTMLElement} listEl     – the <ul> to fill
+ * @param {Array}       files      – { path, name, dirty }
+ * @param {string}      activePath – path of the file in the editor (gets highlighted)
+ * @param {object}      handlers   – { onSelect(path), onClose(path) }
+ */
+export function renderFileList(listEl, files, activePath, { onSelect, onClose }) {
+    listEl.replaceChildren();
+
+    for (const file of files) {
+        const item = document.createElement('li');
+        item.className = 'note-item'; // same look as notes
+        if (file.path === activePath) item.classList.add('active');
+        item.title = file.path; // hover shows the full path
+
+        const nameEl = document.createElement('span');
+        nameEl.className = 'note-title';
+        nameEl.textContent = file.dirty ? `${file.name} •` : file.name; // • = unsaved changes
+
+        const closeBtn = document.createElement('button');
+        closeBtn.className = 'note-delete';
+        closeBtn.textContent = '×';
+        closeBtn.title = 'Close file';
+
+        item.addEventListener('click', () => onSelect(file.path));
+        closeBtn.addEventListener('click', (event) => {
+            event.stopPropagation(); // don't also "open" the file we're closing
+            onClose(file.path);
+        });
+
+        item.append(nameEl, closeBtn);
+        listEl.append(item);
+    }
+}

@@ -9,6 +9,9 @@
 import { EditorView, basicSetup } from "codemirror";
 import { EditorState } from "@codemirror/state";        // lets us create a fresh editor state
 
+import { undo, redo } from '@codemirror/commands';     // the commands behind Ctrl+Z / Ctrl+Y
+import { openSearchPanel } from '@codemirror/search';  // the panel behind Ctrl+F
+
 /**
  * Create an editor inside `parent`.
  * Returns a small object, so the rest of the app never needs CodeMirror details:
@@ -44,5 +47,10 @@ export function createEditor(parent, { doc = '', onChange = () => {} } = {}) {
         setText(text) {
             view.setState(EditorState.create({ doc: text, extensions}));
         },
+
+                // For the Edit menu. Each runs a CodeMirror command on this editor.
+        undo: () => undo(view),
+        redo: () => redo(view),
+        openSearch: () => openSearchPanel(view),
     };
 }

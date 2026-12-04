@@ -1,8 +1,20 @@
 // main/ipc.js — every IPC channel the page can use, in one place.
 // Each handler: receive a request from the bridge → check it → do the work → answer.
 
-const { ipcMain } = require('electron');
+const { ipcMain, dialog, BrowserWindow } = require('electron');
 const crypto = require('node:crypto');   // Node's built-in crypto — here just for random ids
+const { readTextFile, writeTextFile } = require('./files.js');
+
+// File-type choices shown in the Open/Save dialogs.
+const FILE_FILTERS = [
+    { name: 'All files', extensions: ['*'] },
+    { name: 'Text & code', extensions: ['txt', 'md', 'js', 'py', 'json', 'html', 'css'] },
+];
+
+// Paths the USER picked in an Open/Save dialog during this session.
+// main only writes to these without asking. A Set is like an array,
+// but it holds each value once and checks "is X in here?" instantly.
+const allowedPaths = new Set();
 
 // The page decides WHAT to save, but main decides the SHAPE of what gets written.
 // We build a brand-new object with only the fields we expect, each converted to the right type.
@@ -68,6 +80,56 @@ function registerIpc(store) {
 
     // Delete a note's file
     ipcMain.handle('notes:remove', (_event, id) => store.remove(id));
+
+    // Show the Open dialog, read the chosen file, send back { path, text }.
+    // Returns null if the user cancelled, or if the file couldn't be opened.
+    ipcMain.handle('files:open', async (event) => {
+        // The window that sent the request — the dialog attaches to it (modal).
+        const win = BrowserWindow.fromWebContents(event.sender);
+        const result = await dialog.showOpenDialog(win, {
+            properties: ['openFile'],
+            filters: FILE_FILTERS,
+        });
+        if (result.canceled || result.filePaths.length === 0) return null;
+
+        const filePath = result.filePaths[0];
+        try {
+            const text = await readTextFile(filePath);
+            allowedPaths.add(filePath); // the user chose it → OK to save back to it later
+            return { path: filePath, text };
+        } catch (err) {
+            // Friendly errors are written for the user; anything else gets a generic prefix.
+            const message = err.friendly ? err.message : `Unexpected error: ${err.message}`;
+            dialog.showErrorBox('Could not open file', message);
+            return null;
+        }
+    });
+
+    // Save text to a file. If the path isn't one the user picked, show Save As.
+    // Returns the path it saved to, or null if cancelled/failed.
+    ipcMain.handle('files:save', async (event, request = {}) => {
+        const { path: requestedPath, text, suggestedName } = request;
+        let filePath = allowedPaths.has(requestedPath) ? requestedPath : null;
+
+        if (!filePath) {
+            const win = BrowserWindow.fromWebContents(event.sender);
+            const result = await dialog.showSaveDialog(win, {
+                defaultPath: requestedPath || suggestedName || 'Untitled.txt',
+                filters: FILE_FILTERS,
+            });
+            if (result.canceled || !result.filePath) return null;
+            filePath = result.filePath;
+            allowedPaths.add(filePath);
+        }
+
+        try {
+            await writeTextFile(filePath, String(text ?? ''));
+            return filePath;
+        } catch (err) {
+            dialog.showErrorBox('Could not save file', err.message);
+            return null;
+        }
+    });
 
     // App settings.
     ipcMain.handle('state:get', () => store.readState());

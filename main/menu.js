@@ -1,0 +1,61 @@
+// main/menu.js — the app's menu bar (File / Edit / View).
+// Menu items don't DO the work themselves: most just tell the page
+// "the user chose X" and the page decides what that means.
+
+const { Menu } = require('electron');
+
+function buildMenu(win) {
+    // Returns a click handler that sends `action` to the page on 'menu:action'.
+    const send = (action) => () => win.webContents.send('menu:action', action);
+
+    const template = [
+        {
+            label: '&File', // "&" = Alt+F opens this menu (the F gets underlined)
+            submenu: [
+                { label: 'New Note', accelerator: 'CmdOrCtrl+N', click: send('new-note') },
+                { label: 'Open File…', accelerator: 'CmdOrCtrl+O', click: send('open-file') },
+                { type: 'separator' },
+                { label: 'Save', accelerator: 'CmdOrCtrl+S', click: send('save') },
+                { label: 'Save As…', accelerator: 'CmdOrCtrl+Shift+S', click: send('save-as') },
+                { type: 'separator' },
+                { label: 'Close File', accelerator: 'CmdOrCtrl+W', click: send('close-file') },
+                { type: 'separator' },
+                { role: 'quit', label: 'Exit' }, // closes the window → our save-before-close still runs
+            ],
+        },
+        {
+            label: '&Edit',
+            submenu: [
+                // registerAccelerator: false → SHOW "Ctrl+Z" in the menu, but don't grab
+                // the key. The editor (CodeMirror) handles Ctrl+Z itself, with its own
+                // per-note undo history. Clicking the menu item asks the page instead.
+                { label: 'Undo', accelerator: 'CmdOrCtrl+Z', registerAccelerator: false, click: send('undo') },
+                { label: 'Redo', accelerator: 'CmdOrCtrl+Y', registerAccelerator: false, click: send('redo') },
+                { type: 'separator' },
+                // Roles = ready-made actions Electron already knows how to do.
+                { role: 'cut' },
+                { role: 'copy' },
+                { role: 'paste' },
+                { role: 'selectAll' },
+                { type: 'separator' },
+                { label: 'Find…', accelerator: 'CmdOrCtrl+F', registerAccelerator: false, click: send('find') },
+            ],
+        },
+        {
+            label: '&View',
+            submenu: [
+                { role: 'zoomIn' },
+                { role: 'zoomOut' },
+                { role: 'resetZoom' },
+                { type: 'separator' },
+                { role: 'togglefullscreen' },
+                { type: 'separator' },
+                { role: 'toggleDevTools' }, // keep for development (Ctrl+Shift+I)
+            ],
+        },
+    ];
+
+    Menu.setApplicationMenu(Menu.buildFromTemplate(template));
+}
+
+module.exports = { buildMenu };

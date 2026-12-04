@@ -22,6 +22,18 @@ contextBridge.exposeInMainWorld('vaultpad', {
         set: (partial) => ipcRenderer.invoke('state:set', partial),
     },
 
+        // Files on the user's PC.
+    files: {
+        open: () => ipcRenderer.invoke('files:open'),
+        save: (request) => ipcRenderer.invoke('files:save', request),
+    },
+
+    // Menu clicks / shortcuts. We pass only the action name (a string) to the page,
+    // never Electron's event object.
+    onMenu: (callback) => {
+        ipcRenderer.on('menu:action', (_event, action) => callback(action));
+    },
+
     // The page gives us an async function to run before the window closes.
     // When main says 'app:before-close', we run it, then reply 'app:close-ready'.
     //
