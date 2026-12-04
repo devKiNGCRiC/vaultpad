@@ -3,8 +3,10 @@
 // esbuild starts here and follows every import to build dist/renderer.js.
 
 import { createEditor } from './editor/setup.js';
+import { languageForFile } from './editor/languages.js';
 import { createAutosaver } from './autosave.js';
 import { renderSidebar, renderFileList } from './sidebar.js';
+import { createStatusBar } from './statusbar.js';
 
 const api = window.vaultpad; // shorter name for the bridge
 
@@ -19,7 +21,7 @@ const newNoteBtn = document.getElementById('new-note');
 // What's in the editor: EITHER a library note OR a disk file (never both).
 let currentNote = null; // the open note, or null
 let currentFile = null; // the open disk file, or null
-let openFiles = [];     // files opened from disk: { path, name, savedText, text }
+let openFiles = [];     // files opened from disk: { path, name, savedText, text, language }
 let notes = [];         // summaries of all notes, for the sidebar
 let saveState = 'Saved'; // text shown in the status bar
 
@@ -44,11 +46,22 @@ function isDirty(file) {
 
 // ---- Status bar & window title ------------------------------------------
 
+const statusBar = createStatusBar(statusEl, {
+    onLanguageChange: (id) => changeLanguage(id),
+});
+
 function renderStatus() {
     // ?? = "if the left side is null/undefined, use the right side"
     const name = currentNote?.title ?? currentFile?.name ?? '';
-    const chars = editor.getText().length;
-    statusEl.textContent = `${name} · ${chars} characters · ${saveState}`;
+    const { line, col } = editor.cursor();
+    statusBar.update({
+        name,
+        line,
+        col,
+        chars: editor.getText().length,
+        saveState,
+        language: currentNote?.language ?? currentFile?.language ?? 'plain',
+    });
 
     // The window's title bar, e.g. "todo.txt • — VaultPad"
     const dirtyMark = currentFile && isDirty(currentFile) ? ' •' : '';
@@ -136,7 +149,20 @@ const editor = createEditor(editorEl, {
             fileMemory.poke(); // keep the draft up to date
         }
     },
+    onCursorMove: () => renderStatus(), // "Ln 3, Col 14" follows the cursor
 });
+
+// Status-bar language picker: recolor the text and remember the choice.
+function changeLanguage(id) {
+    editor.setLanguage(id);
+    if (currentNote) {
+        currentNote = { ...currentNote, language: id };
+        autosaver.poke(); // a note's language is saved with the note
+    } else if (currentFile) {
+        currentFile.language = id; // a file's language only lasts while it's open
+    }
+    renderStatus();
+}
 
 // ---- Switching what's in the editor -------------------------------------
 
@@ -157,7 +183,7 @@ async function leaveCurrent() {
 async function openNote(id) {
     await leaveCurrent();                    // save/remember what's in the editor first
     currentNote = await api.notes.get(id);   // load the new one
-    editor.setText(currentNote.text);
+    editor.load(currentNote);                // text + language
     await api.state.set({ lastNoteId: id }); // remember it for next launch
     setSaveState('Saved ✓');
     await refreshSidebar();                  // highlight the new active item
@@ -239,7 +265,7 @@ async function deleteNote(id) {
 async function showFile(file) {
     await leaveCurrent();
     currentFile = file;
-    editor.setText(file.text);
+    editor.load(file); // text + language
     if (file.savedText === null) {
         setSaveState('File missing on disk — Ctrl+S saves it again');
     } else {
@@ -266,6 +292,7 @@ async function openFileFromDisk() {
         file = {
             path: result.path,
             name: fileNameOf(result.path),
+            language: languageForFile(result.path), // .py → Python, .js → JavaScript …
             savedText: result.text, // what's on disk
             text: result.text,      // what's being edited (kept while the file isn't shown)
         };
@@ -281,6 +308,7 @@ async function restoreOpenFiles() {
     openFiles = restored.map((r) => ({
         path: r.path,
         name: fileNameOf(r.path),
+        language: languageForFile(r.path),
         savedText: r.diskText,                 // null if the file is gone from disk
         text: r.draft ?? r.diskText ?? '',     // unsaved text if there was some
     }));

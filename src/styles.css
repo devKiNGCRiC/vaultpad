@@ -54,10 +54,48 @@ body {
 
 #statusbar {
     grid-area: status;
-    padding: 4px 12px;
+    display: flex;          /* parts side by side */
+    align-items: center;
+    gap: 16px;
+    padding: 3px 12px;
     font-size: 12px;
     border-top: 1px solid #ddd;
     color: #555;
+    white-space: nowrap;
+}
+
+.status-name {
+    font-weight: 600;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 30%;
+}
+
+.status-spacer {
+    flex: 1; /* takes all free space → everything after it sits on the right */
+}
+
+.status-language {
+    font: inherit;
+    border: 1px solid transparent;
+    background: transparent;
+    color: inherit;
+    border-radius: 4px;
+    cursor: pointer;
+}
+
+.status-language:hover {
+    border-color: #ccc;
+}
+
+/* Writing (plain text, Markdown) gets a reading font; code gets a monospace font,
+   where every character is equally wide so columns line up. */
+#editor[data-mode='prose'] .cm-content {
+    font-family: 'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif;
+}
+
+#editor[data-mode='code'] .cm-content {
+    font-family: 'Cascadia Code', Consolas, monospace;
 }
 
 /* CodeMirror's outer element. Including .cm-editor in the selector gives our rule
