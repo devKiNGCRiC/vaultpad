@@ -135,17 +135,11 @@ input {
     padding: 0 6px 14px;
 }
 
-/* A rounded square with a gradient "V": a logo without any image file. */
+/* The logo (src/logo.svg). alt="" because the name is written right next to it. */
 .brand-mark {
-    display: grid;
-    place-items: center;   /* centers the letter both ways */
-    width: 26px;
-    height: 26px;
-    border-radius: 7px;
-    background: linear-gradient(135deg, var(--accent), var(--syn-keyword));
-    color: #fff;
-    font-weight: 800;
-    font-size: 14px;
+    width: 28px;
+    height: 28px;
+    display: block;
 }
 
 .brand-name {

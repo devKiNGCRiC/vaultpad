@@ -28,6 +28,7 @@
       "main/**/*.js",
       "src/index.html",
       "src/styles.css",
+      "src/logo.svg",
       "dist/renderer.js",
       "package.json"
     ],
