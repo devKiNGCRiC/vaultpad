@@ -17,7 +17,8 @@ import { openSearchPanel } from '@codemirror/search';  // the panel behind Ctrl+
  * Returns a small object, so the rest of the app never needs CodeMirror details:
  *   view     – the CodeMirror view (for focus() etc.)
  *   getText  – current text as a string
- *   setText  – replace ALL text (when opening a different note)
+ *   setText  – replace ALL text (when opening a different note or file)
+ *   undo / redo / openSearch – for the Edit menu
 */
 
 export function createEditor(parent, { doc = '', onChange = () => {} } = {}) {
@@ -48,7 +49,7 @@ export function createEditor(parent, { doc = '', onChange = () => {} } = {}) {
             view.setState(EditorState.create({ doc: text, extensions}));
         },
 
-                // For the Edit menu. Each runs a CodeMirror command on this editor.
+        // For the Edit menu. Each runs a CodeMirror command on this editor.
         undo: () => undo(view),
         redo: () => redo(view),
         openSearch: () => openSearchPanel(view),

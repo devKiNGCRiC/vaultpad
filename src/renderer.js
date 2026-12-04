@@ -4,7 +4,7 @@
 
 import { createEditor } from './editor/setup.js';
 import { createAutosaver } from './autosave.js';
-import { renderSidebar, renderFileList } from './sidebar.js'; // CHANGED
+import { renderSidebar, renderFileList } from './sidebar.js';
 
 const api = window.vaultpad; // shorter name for the bridge
 
@@ -12,18 +12,18 @@ const api = window.vaultpad; // shorter name for the bridge
 const editorEl = document.getElementById('editor');
 const statusEl = document.getElementById('statusbar');
 const listEl = document.getElementById('note-list');
-const fileListEl = document.getElementById('file-list');       // NEW
-const filesSection = document.getElementById('files-section'); // NEW
+const fileListEl = document.getElementById('file-list');
+const filesSection = document.getElementById('files-section');
 const newNoteBtn = document.getElementById('new-note');
 
 // What's in the editor: EITHER a library note OR a disk file (never both).
 let currentNote = null; // the open note, or null
-let currentFile = null; // NEW: the open disk file, or null
-let openFiles = [];     // NEW: files opened from disk: { path, name, savedText, text }
+let currentFile = null; // the open disk file, or null
+let openFiles = [];     // files opened from disk: { path, name, savedText, text }
 let notes = [];         // summaries of all notes, for the sidebar
 let saveState = 'Saved'; // text shown in the status bar
 
-// ---- Small helpers (NEW) ------------------------------------------------
+// ---- Small helpers ------------------------------------------------------
 
 // "C:\Users\me\Desktop\todo.txt" → "todo.txt"  (split on \ or /, take the last part)
 function fileNameOf(filePath) {
@@ -45,7 +45,7 @@ function renderStatus() {
     const chars = editor.getText().length;
     statusEl.textContent = `${name} · ${chars} characters · ${saveState}`;
 
-    // NEW: the window's title bar, e.g. "todo.txt • — VaultPad"
+    // The window's title bar, e.g. "todo.txt • — VaultPad"
     const dirtyMark = currentFile && isDirty(currentFile) ? ' •' : '';
     document.title = name ? `${name}${dirtyMark} — VaultPad` : 'VaultPad';
 }
@@ -74,7 +74,7 @@ async function refreshSidebar() {
     renderFiles();
 }
 
-// NEW: redraw only the "Open files" list (cheap — no disk access).
+// Redraw only the "Open files" list (cheap — no disk access).
 function renderFiles() {
     filesSection.hidden = openFiles.length === 0;
     const items = openFiles.map((f) => ({ path: f.path, name: f.name, dirty: isDirty(f) }));
@@ -107,7 +107,7 @@ const autosaver = createAutosaver(saveCurrentNote, 1000);
 // ---- Editor -------------------------------------------------------------
 
 const editor = createEditor(editorEl, {
-    // CHANGED: notes autosave; files only get marked as changed.
+    // Notes autosave; files only get marked as changed.
     onChange: () => {
         if (currentNote) {
             setSaveState('Editing…');
@@ -119,7 +119,7 @@ const editor = createEditor(editorEl, {
     },
 });
 
-// ---- Switching what's in the editor (NEW) -------------------------------
+// ---- Switching what's in the editor -------------------------------------
 
 // Before showing something else: save/remember whatever is in the editor now.
 async function leaveCurrent() {
@@ -136,7 +136,7 @@ async function leaveCurrent() {
 // ---- Notes --------------------------------------------------------------
 
 async function openNote(id) {
-    await leaveCurrent();                    // CHANGED (was: autosaver.flush())
+    await leaveCurrent();                    // save/remember what's in the editor first
     currentNote = await api.notes.get(id);   // load the new one
     editor.setText(currentNote.text);
     await api.state.set({ lastNoteId: id }); // remember it for next launch
@@ -156,7 +156,7 @@ async function createNote() {
     await openNote(note.id);
 }
 
-// NEW (moved out of start()): open the last-used note, or the newest,
+// Open the last-used note, or the newest,
 // or create one if there are none. Used at start-up and after closing a file.
 async function openDefaultNote() {
     const state = await api.state.get();
@@ -214,7 +214,7 @@ async function deleteNote(id) {
     }
 }
 
-// ---- Disk files (NEW) ---------------------------------------------------
+// ---- Disk files ---------------------------------------------------------
 
 // Show an already-opened file in the editor.
 async function showFile(file) {
@@ -309,7 +309,7 @@ async function closeFile(path) {
     }
 }
 
-// ---- Menu & buttons (NEW) -----------------------------------------------
+// ---- Menu & buttons -----------------------------------------------------
 
 // Menu action name → what to do. Unknown names are ignored.
 const menuActions = {
@@ -330,8 +330,7 @@ api.onMenu((action) => {
 });
 
 newNoteBtn.addEventListener('click', () => createNote().catch(showError));
-
-// REMOVED: the Ctrl+N keydown listener — the menu's accelerator handles Ctrl+N now.
+// (Keyboard shortcuts like Ctrl+N live in main/menu.js as menu accelerators.)
 
 // ---- Start-up -----------------------------------------------------------
 

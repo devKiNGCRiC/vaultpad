@@ -22,7 +22,7 @@ contextBridge.exposeInMainWorld('vaultpad', {
         set: (partial) => ipcRenderer.invoke('state:set', partial),
     },
 
-        // Files on the user's PC.
+    // Files on the user's PC.
     files: {
         open: () => ipcRenderer.invoke('files:open'),
         save: (request) => ipcRenderer.invoke('files:save', request),
