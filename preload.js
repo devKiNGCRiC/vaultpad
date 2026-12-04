@@ -16,6 +16,14 @@ contextBridge.exposeInMainWorld('vaultpad', {
         remove: (id) => ipcRenderer.invoke('notes:remove', id),
     },
 
+    // Locked notes. unlock/removeLock answer { ok: true, note } or { ok: false, reason }.
+    vault: {
+        lock: (id, password) => ipcRenderer.invoke('vault:lock', id, password),
+        unlock: (id, password) => ipcRenderer.invoke('vault:unlock', id, password),
+        removeLock: (id, password) => ipcRenderer.invoke('vault:removeLock', id, password),
+        forget: (id) => ipcRenderer.invoke('vault:forget', id),
+    },
+
     // App settings.
     state: {
         get: () => ipcRenderer.invoke('state:get'),

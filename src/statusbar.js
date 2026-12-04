@@ -6,10 +6,10 @@ import { LANGUAGES } from './editor/languages.js';
 
 /**
  * @param {HTMLElement} el – the <footer id="statusbar">
- * @param {object} handlers – { onLanguageChange(id) }
+ * @param {object} handlers – { onLanguageChange(id), onLockClick() }
  * @returns {{ update(info: object): void }}
  */
-export function createStatusBar(el, { onLanguageChange }) {
+export function createStatusBar(el, { onLanguageChange, onLockClick }) {
     // Small helper: a <span> with a class, appended to the bar.
     const part = (className) => {
         const span = document.createElement('span');
@@ -41,16 +41,27 @@ export function createStatusBar(el, { onLanguageChange }) {
     languageSelect.addEventListener('change', () => onLanguageChange(languageSelect.value));
     el.append(languageSelect);
 
+    // Lock button: "🔓 Lock" on a normal note, "🔒 Locked" on a locked one (click = lock it now).
+    const lockBtn = document.createElement('button');
+    lockBtn.className = 'status-lock';
+    lockBtn.addEventListener('click', () => onLockClick());
+    el.append(lockBtn);
+
     return {
         /**
-         * @param {object} info – { name, line, col, chars, saveState, language, locked }
+         * @param {object} info – { name, line, col, chars, saveState, language,
+         *                          locked (true/false), canLock (false for disk files) }
          */
-        update({ name, line, col, chars, saveState, language }) {
-            nameEl.textContent = name;
+        update({ name, line, col, chars, saveState, language, locked, canLock }) {
+            nameEl.textContent = locked ? `🔒 ${name}` : name;
             posEl.textContent = `Ln ${line}, Col ${col}`;
             charsEl.textContent = `${chars.toLocaleString()} characters`; // 12345 → "12,345"
             saveEl.textContent = saveState;
             languageSelect.value = language;
+
+            lockBtn.hidden = !canLock;
+            lockBtn.textContent = locked ? '🔒 Locked' : '🔓 Lock';
+            lockBtn.title = locked ? 'Lock now (Ctrl+L) — asks for the password again' : 'Lock this note with a password (Ctrl+L)';
         },
     };
 }

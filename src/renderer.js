@@ -7,6 +7,7 @@ import { languageForFile } from './editor/languages.js';
 import { createAutosaver } from './autosave.js';
 import { renderSidebar, renderFileList } from './sidebar.js';
 import { createStatusBar } from './statusbar.js';
+import { askPassword } from './password-dialog.js';
 
 const api = window.vaultpad; // shorter name for the bridge
 
@@ -17,8 +18,12 @@ const listEl = document.getElementById('note-list');
 const fileListEl = document.getElementById('file-list');
 const filesSection = document.getElementById('files-section');
 const newNoteBtn = document.getElementById('new-note');
+const lockScreen = document.getElementById('lock-screen');
+const lockTitle = document.getElementById('lock-title');
+const unlockBtn = document.getElementById('unlock-btn');
 
 // What's in the editor: EITHER a library note OR a disk file (never both).
+// A locked note we have no key for is "sealed": { id, title, locked: true, sealed: true }, no text.
 let currentNote = null; // the open note, or null
 let currentFile = null; // the open disk file, or null
 let openFiles = [];     // files opened from disk: { path, name, savedText, text, language }
@@ -48,6 +53,7 @@ function isDirty(file) {
 
 const statusBar = createStatusBar(statusEl, {
     onLanguageChange: (id) => changeLanguage(id),
+    onLockClick: () => lockCurrentNote().catch(showError),
 });
 
 function renderStatus() {
@@ -61,6 +67,8 @@ function renderStatus() {
         chars: editor.getText().length,
         saveState,
         language: currentNote?.language ?? currentFile?.language ?? 'plain',
+        locked: Boolean(currentNote?.locked),
+        canLock: Boolean(currentNote), // only library notes can be locked, not disk files
     });
 
     // The window's title bar, e.g. "todo.txt • — VaultPad"
@@ -106,7 +114,7 @@ function renderFiles() {
 
 // The function autosave calls. Sends the open note's text to main.
 async function saveCurrentNote() {
-    if (!currentNote) return;
+    if (!currentNote || currentNote.sealed) return; // a sealed note has no text to save
     setSaveState('Saving…');
     // copy, with the latest text, highlights and bookmarks
     const note = { ...currentNote, text: editor.getText(), ...editor.getMarks() };
@@ -141,6 +149,7 @@ const fileMemory = createAutosaver(rememberOpenFiles, 1000);
 const editor = createEditor(editorEl, {
     // Notes autosave; files only get marked as changed.
     onChange: () => {
+        if (currentNote?.sealed) return; // (the lock screen covers the editor anyway)
         if (currentNote) {
             setSaveState('Editing…');
             autosaver.poke(); // restart the 1-second countdown
@@ -170,8 +179,11 @@ function changeLanguage(id) {
 // Before showing something else: save/remember whatever is in the editor now.
 async function leaveCurrent() {
     if (currentNote) {
-        await autosaver.flush(); // notes: save now
+        const leaving = currentNote;
+        await autosaver.flush(); // notes: save now (a locked note still needs its key for this)
         currentNote = null;
+        // Leaving a locked note locks it again: main throws its key away.
+        if (leaving.locked && !leaving.sealed) await api.vault.forget(leaving.id);
     }
     if (currentFile) {
         currentFile.text = editor.getText(); // files: keep unsaved edits in memory
@@ -184,11 +196,25 @@ async function leaveCurrent() {
 async function openNote(id) {
     await leaveCurrent();                    // save/remember what's in the editor first
     currentNote = await api.notes.get(id);   // load the new one
-    editor.load(currentNote);                // text + language
+    showNoteInEditor();
     await api.state.set({ lastNoteId: id }); // remember it for next launch
-    setSaveState('Saved ✓');
+    setSaveState(currentNote.sealed ? 'Locked 🔒' : 'Saved ✓');
     await refreshSidebar();                  // highlight the new active item
-    editor.view.focus();                     // put the cursor in the editor
+}
+
+// Put currentNote on screen: its text, or the lock screen if it's sealed.
+function showNoteInEditor() {
+    if (currentNote.sealed) {
+        editor.load({ text: '' });            // nothing secret in the editor
+        lockTitle.textContent = currentNote.title;
+        lockScreen.hidden = false;
+        editor.view.contentDOM.blur();        // typing must not go into the hidden editor
+        unlockBtn.focus();                    // Enter → Unlock…
+    } else {
+        lockScreen.hidden = true;
+        editor.load(currentNote);             // text + language + highlights + bookmarks
+        editor.view.focus();                  // put the cursor in the editor
+    }
 }
 
 // Clicking the note that's already open does nothing.
@@ -260,11 +286,122 @@ async function deleteNote(id) {
     }
 }
 
+// ---- Locked notes -------------------------------------------------------
+// The page only collects the password; main does all the encryption (main/vault.js).
+
+const WRONG_PASSWORD = 'Wrong password. Try again.';
+
+// Lock screen → Unlock…
+async function unlockCurrentNote() {
+    const note = currentNote;
+    if (!note?.sealed) return;
+
+    let unlocked = null;
+    const ok = await askPassword({
+        title: `Unlock "${note.title}"`,
+        submitLabel: 'Unlock',
+        onSubmit: async (password) => {
+            const result = await api.vault.unlock(note.id, password);
+            if (!result.ok) return WRONG_PASSWORD; // keeps the box open
+            unlocked = result.note;
+        },
+    });
+    if (!ok) return;
+
+    // The user may have switched notes (e.g. Ctrl+N) while the box was open.
+    if (currentNote !== note) {
+        await api.vault.forget(note.id);
+        return;
+    }
+    currentNote = unlocked;
+    showNoteInEditor();
+    setSaveState('Unlocked 🔓');
+}
+
+// Ctrl+L or the status-bar button.
+//   normal note          → choose a password and lock it
+//   locked + unlocked    → lock it right now (seal it again)
+async function lockCurrentNote() {
+    const note = currentNote;
+    if (!note) {
+        setSaveState('Only notes can be locked — disk files stay as they are');
+        return;
+    }
+    if (note.sealed) return; // already locked and closed
+    if (note.locked) {
+        await sealCurrentNote();
+        return;
+    }
+
+    await autosaver.flush(); // main encrypts the SAVED note, so save the latest text first
+    const ok = await askPassword({
+        title: `Lock "${note.title}"`,
+        message: 'Choose a password. The note will be encrypted with it.',
+        confirm: true,
+        submitLabel: 'Lock note',
+        // (async + no return value = "success, close the box"; main's errors still show in it)
+        onSubmit: async (password) => {
+            await api.vault.lock(note.id, password);
+        },
+    });
+    if (!ok) return;
+
+    if (currentNote === note) {
+        currentNote = { ...currentNote, locked: true }; // stays open until you leave it
+        setSaveState('Locked 🔒 — encrypted on disk');
+    } else {
+        await api.vault.forget(note.id);
+    }
+    await refreshSidebar();
+}
+
+// "Lock now": save, throw the key away, show the lock screen.
+async function sealCurrentNote() {
+    const note = currentNote;
+    await autosaver.flush();
+    await api.vault.forget(note.id);
+    currentNote = await api.notes.get(note.id); // now a sealed stub
+    showNoteInEditor();
+    setSaveState('Locked 🔒');
+}
+
+// Menu → Remove Lock. Needs the password once more, on purpose.
+async function removeLockFromCurrentNote() {
+    const note = currentNote;
+    if (!note?.locked) {
+        setSaveState('This note is not locked');
+        return;
+    }
+    if (note.sealed) {
+        setSaveState('Unlock the note first');
+        return;
+    }
+
+    await autosaver.flush();
+    const ok = await askPassword({
+        title: `Remove lock from "${note.title}"`,
+        message: 'The note will be saved WITHOUT encryption again.',
+        submitLabel: 'Remove lock',
+        onSubmit: async (password) => {
+            const result = await api.vault.removeLock(note.id, password);
+            if (!result.ok) return WRONG_PASSWORD;
+        },
+    });
+    if (!ok) return;
+
+    if (currentNote === note) {
+        currentNote = { ...currentNote, locked: false };
+        setSaveState('Lock removed');
+    }
+    await refreshSidebar();
+}
+
 // ---- Disk files ---------------------------------------------------------
 
 // Show an already-opened file in the editor.
 async function showFile(file) {
     await leaveCurrent();
+    lockScreen.hidden = true; // in case a sealed note was on screen
     currentFile = file;
     editor.load(file); // text + language
     if (file.savedText === null) {
@@ -344,6 +481,16 @@ async function save() {
 // Ctrl+Shift+S
 async function saveAs() {
     if (currentNote) {
+        if (currentNote.sealed) {
+            setSaveState('Unlock the note first');
+            return;
+        }
+        // A locked note's text is about to leave the vault — make sure that's intended.
+        if (currentNote.locked && !confirm(
+            `"${currentNote.title}" is locked.\nExporting saves its text to a file WITHOUT encryption.\nExport anyway?`,
+        )) {
+            return;
+        }
         // Export: write the note's text to a file. The note stays in the library.
         const savedPath = await api.files.save({
             path: null,
@@ -385,6 +532,8 @@ const menuActions = {
     save: () => save(),
     'save-as': () => saveAs(),
     'close-file': () => (currentFile ? closeFile(currentFile.path) : undefined),
+    lock: () => lockCurrentNote(),
+    'remove-lock': () => removeLockFromCurrentNote(),
 };
 // Editor commands (Edit and Format menus) all go straight to the editor.
 for (const name of ['undo', 'redo', 'find', 'highlight', 'bookmark', 'next-bookmark', 'prev-bookmark', 'bullets', 'numbers']) {
@@ -398,7 +547,20 @@ api.onMenu((action) => {
 });
 
 newNoteBtn.addEventListener('click', () => createNote().catch(showError));
+unlockBtn.addEventListener('click', () => unlockCurrentNote().catch(showError));
 // (Keyboard shortcuts like Ctrl+N live in main/menu.js as menu accelerators.)
+
+// Ctrl+L is the exception: CodeMirror uses Ctrl+L for "select line" and would swallow it
+// before the menu sees it. A listener on `document` with capture: true runs FIRST
+// (events travel down from document to the editor), so we catch it here.
+document.addEventListener('keydown', (event) => {
+    if (event.ctrlKey && !event.shiftKey && !event.altKey && event.key.toLowerCase() === 'l') {
+        event.preventDefault();
+        if (document.querySelector('dialog[open]')) return; // a password box is already open
+        event.stopPropagation(); // the editor never sees it
+        lockCurrentNote().catch(showError);
+    }
+}, true);
 
 // ---- Start-up -----------------------------------------------------------
 

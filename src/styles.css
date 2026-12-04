@@ -216,3 +216,127 @@ body {
 #files-section {
     margin-bottom: 16px;
 }
+
+.note-lock {
+    font-size: 11px;
+}
+
+/* ---- Locked notes ----------------------------------------------------- */
+
+.status-lock {
+    font: inherit;
+    border: 1px solid transparent;
+    background: transparent;
+    color: inherit;
+    border-radius: 4px;
+    cursor: pointer;
+}
+
+.status-lock:hover {
+    border-color: #ccc;
+}
+
+/* Same grid area as the editor, so the two overlap. CodeMirror's box is position: relative,
+   and positioned boxes are drawn above normal ones, so we need position + z-index
+   to put the lock screen on top. */
+#lock-screen {
+    grid-area: editor;
+    position: relative;
+    z-index: 10;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: #fafafa;
+}
+
+/* display: flex above would beat the browser's own [hidden] rule, so we repeat it. */
+#lock-screen[hidden] {
+    display: none;
+}
+
+.lock-card {
+    text-align: center;
+    color: #555;
+}
+
+.lock-icon {
+    font-size: 48px;
+}
+
+.lock-card h2 {
+    margin: 8px 0 4px;
+    color: #222;
+}
+
+#unlock-btn,
+.password-buttons button {
+    font: inherit;
+    padding: 6px 16px;
+    border: 1px solid #ccc;
+    border-radius: 6px;
+    background: #fff;
+    cursor: pointer;
+}
+
+/* ".password-buttons .password-ok", not just ".password-ok": the rule above has a class
+   AND a tag, so it's more specific and would win, giving white text on a white button. */
+#unlock-btn,
+.password-buttons .password-ok {
+    background: #3b6fd4;
+    border-color: #3b6fd4;
+    color: #fff;
+}
+
+/* The password box. ::backdrop is the dimmed layer behind a modal <dialog>. */
+.password-dialog {
+    width: 360px;
+    border: 1px solid #ddd;
+    border-radius: 10px;
+    padding: 20px;
+    box-shadow: 0 10px 40px rgba(0, 0, 0, 0.2);
+}
+
+.password-dialog::backdrop {
+    background: rgba(0, 0, 0, 0.3);
+}
+
+.password-title {
+    margin: 0 0 8px;
+    font-size: 17px;
+    overflow-wrap: anywhere; /* very long titles wrap instead of overflowing */
+}
+
+.password-message {
+    margin: 0 0 12px;
+    font-size: 13px;
+    color: #555;
+}
+
+.password-input {
+    display: block;
+    width: 100%;
+    margin-bottom: 8px;
+    padding: 7px 9px;
+    font: inherit;
+    border: 1px solid #ccc;
+    border-radius: 6px;
+}
+
+.password-warning {
+    margin: 4px 0;
+    font-size: 12px;
+    color: #a15c00;
+}
+
+.password-error {
+    min-height: 1.2em; /* keeps the box from jumping when an error appears */
+    margin: 4px 0;
+    font-size: 13px;
+    color: #c62828;
+}
+
+.password-buttons {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+}

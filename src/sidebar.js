@@ -49,6 +49,15 @@ export function renderSidebar(listEl, notes, activeId, { onSelect, onRename, onD
             onDelete(note.id);
         });
 
+        // Locked notes get a small 🔒 in front of the title.
+        if (note.locked) {
+            const lockEl = document.createElement('span');
+            lockEl.className = 'note-lock';
+            lockEl.textContent = '🔒';
+            lockEl.title = 'Locked (encrypted)';
+            item.append(lockEl);
+        }
+
         item.append(titleEl, deleteBtn);
         listEl.append(item);
     }

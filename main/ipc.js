@@ -4,6 +4,8 @@
 const { ipcMain, dialog, BrowserWindow } = require('electron');
 const crypto = require('node:crypto');   // Node's built-in crypto — here just for random ids
 const { readTextFile, writeTextFile } = require('./files.js');
+const { cleanNote } = require('./note-shape.js'); // what a saved note may contain
+const { createVault } = require('./vault.js');    // locked notes (Lesson 8)
 
 // File-type choices shown in the Open/Save dialogs.
 const FILE_FILTERS = [
@@ -16,30 +18,7 @@ const FILE_FILTERS = [
 // but it holds each value once and checks "is X in here?" instantly.
 const allowedPaths = new Set();
 
-// The page decides WHAT to save, but main decides the SHAPE of what gets written.
-// We build a brand-new object with only the fields we expect, each converted to the right type.
-// Anything extra the page sent is simply dropped.
-
-// One place for the title rules: trimmed, max 200 characters, never empty.
-function cleanTitle(value) {
-    const title = typeof value === 'string' ? value.trim() : '';
-    return title ? title.slice(0, 200) : 'Untitled';
-}
-
-function cleanNote(input) {
-    return {
-        id: String(input.id),                                   // the store validates it
-        title: cleanTitle(input.title),
-        language: String(input.language ?? 'plain'),
-        updatedAt: new Date().toISOString(),                    // main sets the time, not the page
-        locked: false,
-        text: String(input.text ?? ''),
-        highlights: Array.isArray(input.highlights) ? input.highlights : [],
-        bookmarks: Array.isArray(input.bookmarks) ? input.bookmarks : [],
-    };
-}
-
-// (?? = "use the right side if the left is null or undefined")
+// (cleanNote / cleanTitle now live in note-shape.js, shared with vault.js.)
 
 // Only these settings may be changed by the page through 'state:set'.
 // (openFiles is NOT here: it goes through 'files:remember', which checks every path.)
@@ -50,12 +29,17 @@ const STATE_KEYS = ['lastNoteId', 'theme'];
  * @param store – the object from createNotesStore() 
 */
 function registerIpc(store) {
+    // Every note read/save goes through the vault, so locked notes are always handled
+    // (decrypted only with a key in memory, never saved as plain text).
+    const vault = createVault(store);
+
     // List notes for the sidebar (summaries, no text).
     ipcMain.handle('notes:list', () => store.list());
 
-    // One full note. The first handler argument is always the event; we don't need it,
+    // One full note — or, for a locked note we have no key for, just { id, title, locked, sealed }.
+    // The first handler argument is always the event; we don't need it,
     // and the leading underscore in _event says "intentionally unused".
-    ipcMain.handle('notes:get', (_event, id) => store.read(id));
+    ipcMain.handle('notes:get', (_event, id) => vault.get(id));
 
     // A new, empty note with a random unique id like "3f2a9c1e-…".
     ipcMain.handle('notes:create', async (_event, title) => {
@@ -65,22 +49,25 @@ function registerIpc(store) {
     });
 
     // Save a note the page sends us. We answer with the time we saved it.
-    ipcMain.handle('notes:save', async (_event, note) => {
-        const clean = cleanNote(note);
-        await store.write(clean);
-        return { updatedAt: clean.updatedAt };
-    });
+    // A locked note is encrypted again; without its key the save is refused.
+    ipcMain.handle('notes:save', (_event, note) => vault.save(note));
 
     // Rename: read the note from disk, change only its title, save it back.
-    ipcMain.handle('notes:rename', async (_event, id, title) => {
-        const note = await store.read(id);
-        const clean = cleanNote({ ...note, title });
-        await store.write(clean);
-        return { title: clean.title, updatedAt: clean.updatedAt };
+    ipcMain.handle('notes:rename', (_event, id, title) => vault.rename(id, title));
+
+    // Delete a note's file (and forget its key, if it had one).
+    ipcMain.handle('notes:remove', async (_event, id) => {
+        vault.forget(id);
+        await store.remove(id);
     });
 
-    // Delete a note's file
-    ipcMain.handle('notes:remove', (_event, id) => store.remove(id));
+    // ---- Locked notes ----
+    // The password crosses the bridge once, main turns it into a key, and the
+    // password itself is never stored anywhere.
+    ipcMain.handle('vault:lock', (_event, id, password) => vault.lock(id, password));
+    ipcMain.handle('vault:unlock', (_event, id, password) => vault.unlock(id, password));
+    ipcMain.handle('vault:removeLock', (_event, id, password) => vault.removeLock(id, password));
+    ipcMain.handle('vault:forget', (_event, id) => vault.forget(id)); // "lock it again now"
 
     // Show the Open dialog, read the chosen file, send back { path, text }.
     // Returns null if the user cancelled, or if the file couldn't be opened.

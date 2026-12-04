@@ -37,6 +37,15 @@
             <ul id="note-list"></ul>
         </aside>
         <main id="editor"></main>
+        <!-- Covers the editor while a locked note is still sealed (same grid area, on top). -->
+        <section id="lock-screen" hidden>
+            <div class="lock-card">
+                <div class="lock-icon">🔒</div>
+                <h2 id="lock-title"></h2>
+                <p>This note is locked. Its text is encrypted on disk.</p>
+                <button id="unlock-btn">Unlock…</button>
+            </div>
+        </section>
         <footer id="statusbar">Loading...</footer>
     </div>
     

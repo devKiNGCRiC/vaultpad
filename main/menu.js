@@ -20,6 +20,10 @@ function buildMenu(win) {
                 { type: 'separator' },
                 { label: 'Close File', accelerator: 'CmdOrCtrl+W', click: send('close-file') },
                 { type: 'separator' },
+                // Ctrl+L is caught by the page itself (see renderer.js), so it isn't registered here.
+                { label: 'Lock Note…', accelerator: 'CmdOrCtrl+L', registerAccelerator: false, click: send('lock') },
+                { label: 'Remove Lock…', click: send('remove-lock') },
+                { type: 'separator' },
                 { role: 'quit', label: 'Exit' }, // closes the window → our save-before-close still runs
             ],
         },
