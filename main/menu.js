@@ -39,6 +39,21 @@ function buildMenu(win) {
                 { role: 'selectAll' },
                 { type: 'separator' },
                 { label: 'Find…', accelerator: 'CmdOrCtrl+F', registerAccelerator: false, click: send('find') },
+                { label: 'Replace…', accelerator: 'CmdOrCtrl+H', registerAccelerator: false, click: send('find') },
+            ],
+        },
+        {
+            // Every key here is handled by the editor itself (src/editor/*), so none are registered.
+            label: 'F&ormat',
+            submenu: [
+                { label: 'Highlight', accelerator: 'CmdOrCtrl+Shift+H', registerAccelerator: false, click: send('highlight') },
+                { type: 'separator' },
+                { label: 'Bulleted List', accelerator: 'CmdOrCtrl+Shift+8', registerAccelerator: false, click: send('bullets') },
+                { label: 'Numbered List', accelerator: 'CmdOrCtrl+Shift+7', registerAccelerator: false, click: send('numbers') },
+                { type: 'separator' },
+                { label: 'Toggle Bookmark', accelerator: 'CmdOrCtrl+F2', registerAccelerator: false, click: send('bookmark') },
+                { label: 'Next Bookmark', accelerator: 'F2', registerAccelerator: false, click: send('next-bookmark') },
+                { label: 'Previous Bookmark', accelerator: 'Shift+F2', registerAccelerator: false, click: send('prev-bookmark') },
             ],
         },
         {

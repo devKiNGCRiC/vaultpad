@@ -108,7 +108,8 @@ function renderFiles() {
 async function saveCurrentNote() {
     if (!currentNote) return;
     setSaveState('Saving…');
-    const note = { ...currentNote, text: editor.getText() }; // copy, with the latest text
+    // copy, with the latest text, highlights and bookmarks
+    const note = { ...currentNote, text: editor.getText(), ...editor.getMarks() };
     try {
         const { updatedAt } = await api.notes.save(note);
         currentNote = { ...note, updatedAt };
@@ -384,10 +385,11 @@ const menuActions = {
     save: () => save(),
     'save-as': () => saveAs(),
     'close-file': () => (currentFile ? closeFile(currentFile.path) : undefined),
-    undo: () => editor.undo(),
-    redo: () => editor.redo(),
-    find: () => editor.openSearch(),
 };
+// Editor commands (Edit and Format menus) all go straight to the editor.
+for (const name of ['undo', 'redo', 'find', 'highlight', 'bookmark', 'next-bookmark', 'prev-bookmark', 'bullets', 'numbers']) {
+    menuActions[name] = () => editor.run(name);
+}
 
 api.onMenu((action) => {
     const run = menuActions[action];
