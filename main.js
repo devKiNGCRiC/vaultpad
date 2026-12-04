@@ -6,7 +6,8 @@
 // app            → controls the whole application's life (start, quit) 
 // BrowserWindow  → lets us create a window
 // ipcMain        → listens for messages from the bridge
-const { app, BrowserWindow, ipcMain } = require('electron');
+// nativeTheme    → tells Windows "this app is light/dark" (title bar, scrollbars, menus)
+const { app, BrowserWindow, ipcMain, nativeTheme } = require('electron');
 
 // Node's built-in helper for building file paths that work on any OS.
 const path = require('node:path');
@@ -14,17 +15,24 @@ const path = require('node:path');
 const { createNotesStore } = require('./main/notes-store.js');
 const { registerIpc } = require('./main/ipc.js');
 const { buildMenu } = require('./main/menu.js');
+const { applyTheme, THEME_BACKGROUND } = require('./main/theme.js');
+
+let store; // the notes store, created once Electron is ready
 
 // A function that creates our main window.
 // We put it in a function so we can call it again if needed.
-function createWindow() {
+async function createWindow() {
+    // Start in the theme the user picked last time.
+    const { theme } = await store.readState();
+    const startTheme = applyTheme(theme);
+
     const win = new BrowserWindow({
         width: 1100,        // starting size in pixels
         height: 720,
         minWidth: 600,      // the user can't shrink it smaller than this
-        minHeight: 400, 
+        minHeight: 400,
         show: false,        // stay hidden until the page is drawn (avoids a white flash)
-        backgroundColor: '#fafafa',
+        backgroundColor: THEME_BACKGROUND[startTheme], // the color behind the page while it loads
 
         // webPreferences = security settings for the web page inside the window.
         // These three lines are the most important security decision in the app.
@@ -38,7 +46,9 @@ function createWindow() {
 
     // Load our web page into the window.
     // __dirname = "the folder this file is in", so this works wherever the app is installed.
-    win.loadFile(path.join(__dirname, 'src', 'index.html'));
+    // ?theme=dark in the URL lets the page pick its colors before its first paint
+    // (asking over IPC would take a moment → a flash of the wrong theme).
+    win.loadFile(path.join(__dirname, 'src', 'index.html'), { query: { theme: startTheme } });
 
     // When the page has finished drawing, show the window.
     win.once('ready-to-show', () => {
@@ -82,15 +92,15 @@ function saveBeforeClose(win) {
 // resolves when it's safe to create windows. Then we create ours.
 app.whenReady().then(() => {
     // Notes live in Electron's per-user folder: %APPDATA%\vaultpad
-    const store = createNotesStore(app.getPath('userData'));
+    store = createNotesStore(app.getPath('userData'));
     registerIpc(store);
 
-    createWindow();
-
+    return createWindow();
+}).then(() => {
     // macOS only: clicking the dock icon with no windows open should reopen one.
     // (Harmless on Windows, and it keeps the app cross-platform.)
     app.on('activate', () => {
-        if(BrowserWindow.getAllWindows().length === 0) createWindow();
+        if (BrowserWindow.getAllWindows().length === 0) createWindow();
     });
 });
 

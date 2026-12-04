@@ -6,10 +6,10 @@ import { LANGUAGES } from './editor/languages.js';
 
 /**
  * @param {HTMLElement} el – the <footer id="statusbar">
- * @param {object} handlers – { onLanguageChange(id), onLockClick() }
+ * @param {object} handlers – { onLanguageChange(id), onLockClick(), onThemeClick() }
  * @returns {{ update(info: object): void }}
  */
-export function createStatusBar(el, { onLanguageChange, onLockClick }) {
+export function createStatusBar(el, { onLanguageChange, onLockClick, onThemeClick }) {
     // Small helper: a <span> with a class, appended to the bar.
     const part = (className) => {
         const span = document.createElement('span');
@@ -43,16 +43,23 @@ export function createStatusBar(el, { onLanguageChange, onLockClick }) {
 
     // Lock button: "🔓 Lock" on a normal note, "🔒 Locked" on a locked one (click = lock it now).
     const lockBtn = document.createElement('button');
-    lockBtn.className = 'status-lock';
+    lockBtn.className = 'status-button status-lock';
     lockBtn.addEventListener('click', () => onLockClick());
     el.append(lockBtn);
+
+    // Theme button: shows the theme you'd switch TO (🌙 in light mode, ☀ in dark mode).
+    const themeBtn = document.createElement('button');
+    themeBtn.className = 'status-button status-theme';
+    themeBtn.addEventListener('click', () => onThemeClick());
+    el.append(themeBtn);
 
     return {
         /**
          * @param {object} info – { name, line, col, chars, saveState, language,
-         *                          locked (true/false), canLock (false for disk files) }
+         *                          locked (true/false), canLock (false for disk files),
+         *                          theme ('light' or 'dark') }
          */
-        update({ name, line, col, chars, saveState, language, locked, canLock }) {
+        update({ name, line, col, chars, saveState, language, locked, canLock, theme }) {
             nameEl.textContent = locked ? `🔒 ${name}` : name;
             posEl.textContent = `Ln ${line}, Col ${col}`;
             charsEl.textContent = `${chars.toLocaleString()} characters`; // 12345 → "12,345"
@@ -62,6 +69,9 @@ export function createStatusBar(el, { onLanguageChange, onLockClick }) {
             lockBtn.hidden = !canLock;
             lockBtn.textContent = locked ? '🔒 Locked' : '🔓 Lock';
             lockBtn.title = locked ? 'Lock now (Ctrl+L) — asks for the password again' : 'Lock this note with a password (Ctrl+L)';
+
+            themeBtn.textContent = theme === 'dark' ? '☀' : '🌙';
+            themeBtn.title = theme === 'dark' ? 'Light theme (Ctrl+Shift+D)' : 'Dark theme (Ctrl+Shift+D)';
         },
     };
 }

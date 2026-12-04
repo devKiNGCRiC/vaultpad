@@ -11,6 +11,12 @@ import { askPassword } from './password-dialog.js';
 
 const api = window.vaultpad; // shorter name for the bridge
 
+// ---- Theme (first thing, so the page never shows the wrong colors) ------
+// main.js put "?theme=dark" (or light) in our URL. <html data-theme="dark"> switches
+// every CSS variable in styles.css to its dark value.
+let theme = new URLSearchParams(location.search).get('theme') === 'dark' ? 'dark' : 'light';
+document.documentElement.dataset.theme = theme;
+
 // Grab the elements from index.html we need to control.
 const editorEl = document.getElementById('editor');
 const statusEl = document.getElementById('statusbar');
@@ -54,7 +60,16 @@ function isDirty(file) {
 const statusBar = createStatusBar(statusEl, {
     onLanguageChange: (id) => changeLanguage(id),
     onLockClick: () => lockCurrentNote().catch(showError),
+    onThemeClick: () => toggleTheme().catch(showError),
 });
+
+// View → Toggle Dark Theme, or the ☀/🌙 button. Main saves it and fixes the title bar.
+async function toggleTheme() {
+    theme = theme === 'dark' ? 'light' : 'dark';
+    document.documentElement.dataset.theme = theme;
+    renderStatus();
+    await api.state.set({ theme });
+}
 
 function renderStatus() {
     // ?? = "if the left side is null/undefined, use the right side"
@@ -69,6 +84,7 @@ function renderStatus() {
         language: currentNote?.language ?? currentFile?.language ?? 'plain',
         locked: Boolean(currentNote?.locked),
         canLock: Boolean(currentNote), // only library notes can be locked, not disk files
+        theme,
     });
 
     // The window's title bar, e.g. "todo.txt • — VaultPad"
@@ -534,6 +550,7 @@ const menuActions = {
     'close-file': () => (currentFile ? closeFile(currentFile.path) : undefined),
     lock: () => lockCurrentNote(),
     'remove-lock': () => removeLockFromCurrentNote(),
+    'toggle-theme': () => toggleTheme(),
 };
 // Editor commands (Edit and Format menus) all go straight to the editor.
 for (const name of ['undo', 'redo', 'find', 'highlight', 'bookmark', 'next-bookmark', 'prev-bookmark', 'bullets', 'numbers']) {

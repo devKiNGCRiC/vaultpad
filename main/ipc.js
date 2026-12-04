@@ -6,6 +6,7 @@ const crypto = require('node:crypto');   // Node's built-in crypto — here just
 const { readTextFile, writeTextFile } = require('./files.js');
 const { cleanNote } = require('./note-shape.js'); // what a saved note may contain
 const { createVault } = require('./vault.js');    // locked notes (Lesson 8)
+const { applyTheme } = require('./theme.js');     // native light/dark (Lesson 10)
 
 // File-type choices shown in the Open/Save dialogs.
 const FILE_FILTERS = [
@@ -155,17 +156,20 @@ function registerIpc(store) {
 
     // Change SOME settings: copy over only the allowed keys, save.
     // updateState() queues the change, so it can't collide with 'files:remember'.
-    ipcMain.handle('state:set', (_event, partial) =>
-        store.updateState((state) => {
-            const next = { ...state };
+    ipcMain.handle('state:set', async (_event, partial) => {
+        const next = await store.updateState((state) => {
+            const updated = { ...state };
             if (partial && typeof partial === 'object') {
                 for (const key of STATE_KEYS) {
-                    if (key in partial) next[key] = partial[key];
+                    if (key in partial) updated[key] = partial[key];
                 }
+                // Only 'light' or 'dark' may be stored as the theme.
+                if ('theme' in partial) updated.theme = applyTheme(partial.theme);
             }
-            return next;
-        }),
-    );
+            return updated;
+        });
+        return next;
+    });
 }
 
 module.exports = { registerIpc };

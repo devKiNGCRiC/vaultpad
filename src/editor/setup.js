@@ -17,6 +17,7 @@ import { getLanguage, isProse } from './languages.js';
 import { highlightsExtension, getHighlights, toggleHighlight, highlightsChanged } from './highlights.js';
 import { bookmarksExtension, getBookmarks, toggleBookmark, nextBookmark, prevBookmark, bookmarksChanged } from './bookmarks.js';
 import { listKeymap, toggleBullets, toggleNumbers } from './lists.js';
+import { vaultpadHighlighting } from './theme.js'; // code colors that follow light/dark
 
 // VaultPad's own keys (on top of basicSetup's). The same shortcuts are shown in the menu.
 const vaultpadKeys = keymap.of([
@@ -63,6 +64,7 @@ export function createEditor(parent, { onChange = () => {}, onCursorMove = () =>
             listsSlot.of(parts.lists), // Prec.high inside: runs before basicSetup's Enter/Tab
             vaultpadKeys,
             basicSetup,
+            vaultpadHighlighting,
             EditorView.lineWrapping,
             languageSlot.of(parts.language),
             highlightsExtension(highlights),

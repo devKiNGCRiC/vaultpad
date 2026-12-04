@@ -63,6 +63,8 @@ function buildMenu(win) {
         {
             label: '&View',
             submenu: [
+                { label: 'Toggle Dark Theme', accelerator: 'CmdOrCtrl+Shift+D', click: send('toggle-theme') },
+                { type: 'separator' },
                 { role: 'zoomIn' },
                 { role: 'zoomOut' },
                 { role: 'resetZoom' },

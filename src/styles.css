@@ -1,7 +1,81 @@
-/* styles.css - layout only for now. Lesson 10 makes it stylish. */
+/* styles.css — VaultPad's look, in light and dark.
+ *
+ * Every color is a CSS VARIABLE (--name), defined twice:
+ *   :root                → the light theme (the default)
+ *   [data-theme='dark']  → the dark theme (renderer.js sets <html data-theme="dark">)
+ * The rest of the file only uses var(--name), so switching the theme is ONE attribute change.
+ */
+
+/* ---- Theme colors ----------------------------------------------------- */
+
+:root {
+    --bg: #f7f6f3;          /* sidebar, status bar: warm paper */
+    --surface: #ffffff;     /* the writing area */
+    --surface-2: #efeee9;   /* hover */
+    --border: #e3e1da;
+    --text: #26251f;
+    --text-muted: #79766b;
+    --gutter-text: #b0ada2;
+    --accent: #3b6fd4;
+    --accent-soft: #e4ebf9; /* the open note in the sidebar */
+    --on-accent: #ffffff;   /* text on an accent-colored button */
+    --danger: #c62828;
+    --warning: #a15c00;
+    --marker: rgba(255, 214, 10, 0.45);
+    --selection: #cfdcf7;
+    --active-line: rgba(0, 0, 0, 0.03);
+    --search-match: rgba(255, 196, 0, 0.35);
+    --shadow: 0 10px 40px rgba(0, 0, 0, 0.18);
+
+    /* code colors (used by src/editor/theme.js) */
+    --syn-keyword: #8a3ab9;
+    --syn-string: #2f7d32;
+    --syn-number: #b35c00;
+    --syn-comment: #8b887c;
+    --syn-function: #2b5cc4;
+    --syn-type: #00838f;
+    --syn-property: #2a6f97;
+    --syn-tag: #c2185b;
+    --syn-punctuation: #6b6859;
+
+    color-scheme: light; /* native parts (scrollbars, <select> lists) in light colors */
+}
+
+[data-theme='dark'] {
+    --bg: #1b1d22;
+    --surface: #22252b;
+    --surface-2: #2c3038;
+    --border: #33373f;
+    --text: #e6e4dc;
+    --text-muted: #9a978c;
+    --gutter-text: #5c606a;
+    --accent: #7aa2f7;
+    --accent-soft: #2c3a57;
+    --on-accent: #10131a;
+    --danger: #ef6b6b;
+    --warning: #e0a84a;
+    --marker: rgba(255, 204, 0, 0.3);
+    --selection: #3a4a6b;
+    --active-line: rgba(255, 255, 255, 0.035);
+    --search-match: rgba(255, 196, 0, 0.25);
+    --shadow: 0 10px 40px rgba(0, 0, 0, 0.5);
+
+    --syn-keyword: #c792ea;
+    --syn-string: #9ece6a;
+    --syn-number: #ff9e64;
+    --syn-comment: #7a7f8c;
+    --syn-function: #7aa2f7;
+    --syn-type: #2ac3de;
+    --syn-property: #73daca;
+    --syn-tag: #f7768e;
+    --syn-punctuation: #a9b1d6;
+
+    color-scheme: dark;
+}
+
+/* ---- Page layout ------------------------------------------------------ */
 
 /* Make every element's width include its padding and border (saner sizing) */
-
 * {
     box-sizing: border-box;
 }
@@ -15,8 +89,8 @@ body {
 
 body {
     font-family: 'Segoe UI', system-ui, sans-serif; /* Windows' own UI font */
-    background: #fafafa;
-    color: #222;
+    background: var(--bg);
+    color: var(--text);
 }
 
 /* CSS Grid: 2 columns (sidebar | editor) and 2 rows (content | status bar).
@@ -24,111 +98,78 @@ body {
 #app {
     height: 100%;
     display: grid;
-    grid-template-columns: 220px 1fr;   /* sidebar 220px, editor takes the rest (1fr) */
+    grid-template-columns: 230px 1fr;   /* sidebar 230px, editor takes the rest (1fr) */
     grid-template-rows: 1fr auto;       /* content fills, status bar is as tall as its text */
-    grid-template-areas: 
+    grid-template-areas:
         'sidebar editor'
         'status  status';
 }
 
-#sidebar {
-    grid-area: sidebar;
-    border-right: 1px solid #ddd;
-    padding: 12px;
-    overflow-y: auto;   /* scroll if the list gets long */
-}
-
-.sidebar-title {
-    margin: 0 0 8px;
-    font-size: 13px;
-    text-transform: uppercase;
-    letter-spacing: 0.05em;
-    color: #777;
-}
-
-#editor {
-    grid-area: editor;
-    overflow: hidden;
-    min-width: 0;
-}
-
-#statusbar {
-    grid-area: status;
-    display: flex;          /* parts side by side */
-    align-items: center;
-    gap: 16px;
-    padding: 3px 12px;
-    font-size: 12px;
-    border-top: 1px solid #ddd;
-    color: #555;
-    white-space: nowrap;
-}
-
-.status-name {
-    font-weight: 600;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    max-width: 30%;
-}
-
-.status-spacer {
-    flex: 1; /* takes all free space → everything after it sits on the right */
-}
-
-.status-language {
+/* Buttons don't inherit the page font or colors by default. */
+button,
+select,
+input {
     font: inherit;
-    border: 1px solid transparent;
-    background: transparent;
     color: inherit;
-    border-radius: 4px;
-    cursor: pointer;
 }
 
-.status-language:hover {
-    border-color: #ccc;
-}
-
-/* Writing (plain text, Markdown) gets a reading font; code gets a monospace font,
-   where every character is equally wide so columns line up. */
-#editor[data-mode='prose'] .cm-content {
-    font-family: 'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif;
-}
-
-#editor[data-mode='code'] .cm-content {
-    font-family: 'Cascadia Code', Consolas, monospace;
-}
-
-/* Marker-pen highlight (Ctrl+Shift+H). */
-#editor .cm-marker {
-    background: rgba(255, 214, 10, 0.45);
-    border-radius: 2px;
-}
-
-/* The bookmark gutter: a narrow strip, pointer cursor = "you can click here". */
-#editor .cm-bookmark-gutter {
-    width: 20px;
-    cursor: pointer;
-}
-
-#editor .cm-bookmark {
-    font-size: 11px;
-}
-
-/* CodeMirror's outer element. Including .cm-editor in the selector gives our rule
-   the same priority as CodeMirror's own styles (recommended in their docs). */
-#editor .cm-editor {
-    height: 100%;
-    font-size: 15px;
+/* A visible ring when you move around with the keyboard (Tab), not on mouse clicks. */
+:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 1px;
 }
 
 /* ---- Sidebar ---------------------------------------------------------- */
+
+#sidebar {
+    grid-area: sidebar;
+    border-right: 1px solid var(--border);
+    padding: 14px 10px;
+    overflow-y: auto;   /* scroll if the list gets long */
+}
+
+.brand {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 0 6px 14px;
+}
+
+/* A rounded square with a gradient "V": a logo without any image file. */
+.brand-mark {
+    display: grid;
+    place-items: center;   /* centers the letter both ways */
+    width: 26px;
+    height: 26px;
+    border-radius: 7px;
+    background: linear-gradient(135deg, var(--accent), var(--syn-keyword));
+    color: #fff;
+    font-weight: 800;
+    font-size: 14px;
+}
+
+.brand-name {
+    font-weight: 700;
+    font-size: 16px;
+    letter-spacing: 0.01em;
+}
+
+.sidebar-title {
+    margin: 0 0 6px;
+    padding: 0 6px;
+    font-size: 11px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--text-muted);
+}
 
 /* Title on the left, + New button on the right. */
 .sidebar-header {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    margin-bottom: 8px;
+    margin-bottom: 6px;
 }
 
 .sidebar-header .sidebar-title {
@@ -136,17 +177,17 @@ body {
 }
 
 #new-note {
-    font: inherit;      /* buttons don't inherit the page font by default */
     font-size: 12px;
-    padding: 2px 8px;
-    border: 1px solid #ccc;
-    border-radius: 4px;
-    background: #fff;
+    padding: 3px 10px;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    background: var(--surface);
     cursor: pointer;
 }
 
 #new-note:hover {
-    background: #eee;
+    border-color: var(--accent);
+    color: var(--accent);
 }
 
 /* Remove the lists' default bullets and indentation. */
@@ -160,21 +201,22 @@ body {
 .note-item {
     display: flex;
     align-items: center;
-    gap: 4px;
-    padding: 6px 8px;
-    border-radius: 4px;
+    gap: 6px;
+    padding: 7px 8px;
+    margin-bottom: 1px;
+    border-radius: 6px;
     cursor: pointer;
     font-size: 14px;
 }
 
 .note-item:hover {
-    background: #eee;
+    background: var(--surface-2);
 }
 
-/* The open note: tinted background + a coloured bar on the left. */
+/* The open note: tinted background + a colored bar on the left. */
 .note-item.active {
-    background: #e3ecfa;
-    box-shadow: inset 3px 0 0 #3b6fd4;
+    background: var(--accent-soft);
+    box-shadow: inset 3px 0 0 var(--accent);
 }
 
 /* Long titles end with "…" instead of wrapping or overflowing. */
@@ -186,6 +228,10 @@ body {
     text-overflow: ellipsis;
 }
 
+.note-lock {
+    font-size: 11px;
+}
+
 /* The × is invisible until you hover over its note. */
 .note-delete {
     visibility: hidden;
@@ -193,7 +239,7 @@ body {
     background: none;
     font-size: 16px;
     line-height: 1;
-    color: #999;
+    color: var(--text-muted);
     cursor: pointer;
     padding: 0 2px;
 }
@@ -203,38 +249,174 @@ body {
 }
 
 .note-delete:hover {
-    color: #c62828;
+    color: var(--danger);
 }
 
 .note-rename {
     flex: 1;
     min-width: 0;
-    font: inherit;
     padding: 1px 4px;
+    background: var(--surface);
+    border: 1px solid var(--accent);
+    border-radius: 4px;
 }
 
 #files-section {
     margin-bottom: 16px;
 }
 
-.note-lock {
-    font-size: 11px;
+/* ---- Editor (CodeMirror) ---------------------------------------------- */
+/* "#editor ..." in front of CodeMirror's class names makes our rules more specific
+   than CodeMirror's own (an id beats any number of classes), so ours win. */
+
+#editor {
+    grid-area: editor;
+    overflow: hidden;
+    min-width: 0;
 }
 
-/* ---- Locked notes ----------------------------------------------------- */
+#editor .cm-editor {
+    height: 100%;
+    font-size: 15px;
+    background: var(--surface);
+    color: var(--text);
+}
 
-.status-lock {
-    font: inherit;
-    border: 1px solid transparent;
-    background: transparent;
-    color: inherit;
+/* Writing (plain text, Markdown) gets a reading font; code gets a monospace font,
+   where every character is equally wide so columns line up. */
+#editor[data-mode='prose'] .cm-content {
+    font-family: 'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif;
+    line-height: 1.6;
+}
+
+#editor[data-mode='code'] .cm-content {
+    font-family: 'Cascadia Code', Consolas, monospace;
+}
+
+#editor .cm-content {
+    padding: 12px 0;
+    caret-color: var(--text);
+}
+
+#editor .cm-cursor {
+    border-left-color: var(--text);
+}
+
+#editor .cm-gutters {
+    background: var(--surface);
+    border-right: 1px solid var(--border);
+    color: var(--gutter-text);
+}
+
+#editor .cm-activeLine {
+    background: var(--active-line);
+}
+
+#editor .cm-activeLineGutter {
+    background: var(--active-line);
+    color: var(--text-muted);
+}
+
+#editor .cm-selectionBackground,
+#editor .cm-focused .cm-selectionBackground {
+    background: var(--selection);
+}
+
+#editor .cm-searchMatch {
+    background: var(--search-match);
+    outline: none;
+}
+
+#editor .cm-matchingBracket {
+    background: var(--accent-soft);
+    outline: 1px solid var(--accent);
+}
+
+/* The Find / Replace panel at the bottom of the editor. */
+#editor .cm-panels {
+    background: var(--bg);
+    color: var(--text);
+    border-color: var(--border);
+}
+
+#editor .cm-panels input,
+#editor .cm-panels button {
+    background: var(--surface);
+    border: 1px solid var(--border);
     border-radius: 4px;
+}
+
+/* Little pop-ups (autocomplete etc.). */
+#editor .cm-tooltip {
+    background: var(--surface);
+    color: var(--text);
+    border: 1px solid var(--border);
+    box-shadow: var(--shadow);
+}
+
+/* Marker-pen highlight (Ctrl+Shift+H). */
+#editor .cm-marker {
+    background: var(--marker);
+    border-radius: 2px;
+}
+
+/* The bookmark gutter: a narrow strip, pointer cursor = "you can click here". */
+#editor .cm-bookmark-gutter {
+    width: 20px;
     cursor: pointer;
 }
 
-.status-lock:hover {
-    border-color: #ccc;
+#editor .cm-bookmark {
+    font-size: 11px;
 }
+
+/* ---- Status bar -------------------------------------------------------- */
+
+#statusbar {
+    grid-area: status;
+    display: flex;          /* parts side by side */
+    align-items: center;
+    gap: 16px;
+    padding: 3px 12px;
+    font-size: 12px;
+    border-top: 1px solid var(--border);
+    color: var(--text-muted);
+    white-space: nowrap;
+}
+
+.status-name {
+    font-weight: 600;
+    color: var(--text);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 30%;
+}
+
+.status-spacer {
+    flex: 1; /* takes all free space → everything after it sits on the right */
+}
+
+/* The language picker and the small buttons: look like text until you hover. */
+.status-language,
+.status-button {
+    border: 1px solid transparent;
+    background: transparent;
+    border-radius: 4px;
+    padding: 1px 6px;
+    cursor: pointer;
+}
+
+.status-language:hover,
+.status-button:hover {
+    border-color: var(--border);
+    background: var(--surface-2);
+}
+
+.status-language option {
+    background: var(--surface);
+}
+
+/* ---- Locked notes ----------------------------------------------------- */
 
 /* Same grid area as the editor, so the two overlap. CodeMirror's box is position: relative,
    and positioned boxes are drawn above normal ones, so we need position + z-index
@@ -246,7 +428,7 @@ body {
     display: flex;
     align-items: center;
     justify-content: center;
-    background: #fafafa;
+    background: var(--surface);
 }
 
 /* display: flex above would beat the browser's own [hidden] rule, so we repeat it. */
@@ -256,7 +438,9 @@ body {
 
 .lock-card {
     text-align: center;
-    color: #555;
+    color: var(--text-muted);
+    max-width: 420px;
+    padding: 0 20px;
 }
 
 .lock-icon {
@@ -265,16 +449,16 @@ body {
 
 .lock-card h2 {
     margin: 8px 0 4px;
-    color: #222;
+    color: var(--text);
+    overflow-wrap: anywhere;
 }
 
 #unlock-btn,
 .password-buttons button {
-    font: inherit;
     padding: 6px 16px;
-    border: 1px solid #ccc;
+    border: 1px solid var(--border);
     border-radius: 6px;
-    background: #fff;
+    background: var(--surface);
     cursor: pointer;
 }
 
@@ -282,22 +466,30 @@ body {
    AND a tag, so it's more specific and would win, giving white text on a white button. */
 #unlock-btn,
 .password-buttons .password-ok {
-    background: #3b6fd4;
-    border-color: #3b6fd4;
-    color: #fff;
+    background: var(--accent);
+    border-color: var(--accent);
+    color: var(--on-accent);
+    font-weight: 600;
+}
+
+#unlock-btn:hover,
+.password-buttons .password-ok:hover {
+    filter: brightness(1.08);
 }
 
 /* The password box. ::backdrop is the dimmed layer behind a modal <dialog>. */
 .password-dialog {
     width: 360px;
-    border: 1px solid #ddd;
-    border-radius: 10px;
+    border: 1px solid var(--border);
+    border-radius: 12px;
     padding: 20px;
-    box-shadow: 0 10px 40px rgba(0, 0, 0, 0.2);
+    background: var(--surface);
+    color: var(--text);
+    box-shadow: var(--shadow);
 }
 
 .password-dialog::backdrop {
-    background: rgba(0, 0, 0, 0.3);
+    background: rgba(0, 0, 0, 0.35);
 }
 
 .password-title {
@@ -309,7 +501,7 @@ body {
 .password-message {
     margin: 0 0 12px;
     font-size: 13px;
-    color: #555;
+    color: var(--text-muted);
 }
 
 .password-input {
@@ -317,26 +509,54 @@ body {
     width: 100%;
     margin-bottom: 8px;
     padding: 7px 9px;
-    font: inherit;
-    border: 1px solid #ccc;
+    background: var(--bg);
+    border: 1px solid var(--border);
     border-radius: 6px;
+}
+
+.password-input:focus {
+    outline: none;
+    border-color: var(--accent);
 }
 
 .password-warning {
     margin: 4px 0;
     font-size: 12px;
-    color: #a15c00;
+    color: var(--warning);
 }
 
 .password-error {
     min-height: 1.2em; /* keeps the box from jumping when an error appears */
     margin: 4px 0;
     font-size: 13px;
-    color: #c62828;
+    color: var(--danger);
 }
 
 .password-buttons {
     display: flex;
     justify-content: flex-end;
     gap: 8px;
+}
+
+/* ---- Scrollbars (Chromium) --------------------------------------------- */
+/* Thin, rounded scrollbars that match the theme. */
+
+::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+}
+
+::-webkit-scrollbar-thumb {
+    background: var(--border);
+    border-radius: 5px;
+    border: 2px solid transparent;
+    background-clip: padding-box; /* the transparent border makes the thumb look thinner */
+}
+
+::-webkit-scrollbar-thumb:hover {
+    background-color: var(--text-muted);
+}
+
+::-webkit-scrollbar-track {
+    background: transparent;
 }
