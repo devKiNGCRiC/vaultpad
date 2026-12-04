@@ -101,15 +101,37 @@ test('readState returns defaults when there is no state file', async (t) => {
     assert.deepEqual(await store.readState(), {
         lastNoteId: null,
         theme: 'light',
-        drafts: [],
+        openFiles: [],
     });
 });
 
-
 test('writeState then readState round-trips', async (t) => {
     const { store } = await makeStore(t);
-    const state = { lastNoteId: 'a', theme: 'dark', drafts: [] };
+    const state = { lastNoteId: 'a', theme: 'dark', openFiles: [] };
 
     await store.writeState(state);
     assert.deepEqual(await store.readState(), state);
+});
+
+test('two updateState calls at the same moment both survive (no lost update)', async (t) => {
+    const { store } = await makeStore(t);
+
+    // Start both WITHOUT awaiting in between — like two parts of the app saving at once.
+    await Promise.all([
+        store.updateState((s) => ({ ...s, lastNoteId: 'abc' })),
+        store.updateState((s) => ({ ...s, theme: 'dark' })),
+    ]);
+
+    const state = await store.readState();
+    assert.equal(state.lastNoteId, 'abc');
+    assert.equal(state.theme, 'dark');
+});
+
+test('a failed updateState does not block later updates', async (t) => {
+    const { store } = await makeStore(t);
+
+    await assert.rejects(store.updateState(() => { throw new Error('boom'); }), /boom/);
+    await store.updateState((s) => ({ ...s, theme: 'dark' }));
+
+    assert.equal((await store.readState()).theme, 'dark');
 });

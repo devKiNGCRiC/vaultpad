@@ -41,8 +41,9 @@ function cleanNote(input) {
 
 // (?? = "use the right side if the left is null or undefined")
 
-// Only these settings may be changed by the page.
-const STATE_KEYS = ['lastNoteId', 'theme', 'drafts'];
+// Only these settings may be changed by the page through 'state:set'.
+// (openFiles is NOT here: it goes through 'files:remember', which checks every path.)
+const STATE_KEYS = ['lastNoteId', 'theme'];
 
 /**
  * Register all IPC handlers. Call once, before creating the window.
@@ -131,20 +132,53 @@ function registerIpc(store) {
         }
     });
 
+    // Remember which files are open (and their unsaved text) so they come back after a restart.
+    // list = [{ path, draft }] — draft is the unsaved text, or null if there are no unsaved changes.
+    // Only paths the user picked in a dialog are kept: the page can't sneak in other paths
+    // that 'files:restore' would later read from disk.
+    ipcMain.handle('files:remember', async (_event, list) => {
+        const openFiles = (Array.isArray(list) ? list : [])
+            .filter((f) => f && allowedPaths.has(f.path))
+            .map((f) => ({ path: f.path, draft: typeof f.draft === 'string' ? f.draft : null }));
+        await store.updateState((state) => ({ ...state, openFiles }));
+    });
+
+    // At start-up: reopen the files that were open last time.
+    // Returns [{ path, diskText, draft }] — diskText is null if the file is gone.
+    ipcMain.handle('files:restore', async () => {
+        const { openFiles } = await store.readState();
+        const restored = [];
+        for (const { path: filePath, draft } of openFiles) {
+            let diskText = null;
+            try {
+                diskText = await readTextFile(filePath);
+            } catch {
+                // Moved, deleted or unreadable. Keep it only if it has unsaved text worth saving.
+                if (draft === null) continue;
+            }
+            // The user picked this file in an earlier session, so saving back to it is OK.
+            allowedPaths.add(filePath);
+            restored.push({ path: filePath, diskText, draft });
+        }
+        return restored;
+    });
+
     // App settings.
     ipcMain.handle('state:get', () => store.readState());
 
-    // Change SOME settings: read current, copy over only the allowed keys, save.
-    ipcMain.handle('state:set', async (_event, partial) => {
-        const next = await store.readState();
-        if (partial && typeof partial === 'object') {
-            for (const key of STATE_KEYS) {
-                if (key in partial) next[key] = partial[key];
+    // Change SOME settings: copy over only the allowed keys, save.
+    // updateState() queues the change, so it can't collide with 'files:remember'.
+    ipcMain.handle('state:set', (_event, partial) =>
+        store.updateState((state) => {
+            const next = { ...state };
+            if (partial && typeof partial === 'object') {
+                for (const key of STATE_KEYS) {
+                    if (key in partial) next[key] = partial[key];
+                }
             }
-        }
-        await store.writeState(next);
-        return next;
-    });
+            return next;
+        }),
+    );
 }
 
 module.exports = { registerIpc };

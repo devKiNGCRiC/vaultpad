@@ -30,11 +30,16 @@ function fileNameOf(filePath) {
     return filePath.split(/[\\/]/).pop();
 }
 
+// The newest text of an open file: the editor holds it for the file on screen,
+// file.text holds it for the others.
+function textOf(file) {
+    return file === currentFile ? editor.getText() : file.text;
+}
+
 // Does this file have changes that aren't saved to disk yet?
-// For the file in the editor, the editor holds the newest text.
+// (savedText is null when the file went missing from disk → always "dirty".)
 function isDirty(file) {
-    const text = file === currentFile ? editor.getText() : file.text;
-    return text !== file.savedText;
+    return textOf(file) !== file.savedText;
 }
 
 // ---- Status bar & window title ------------------------------------------
@@ -104,6 +109,19 @@ async function saveCurrentNote() {
 
 const autosaver = createAutosaver(saveCurrentNote, 1000);
 
+// ---- Remembering open files (drafts) ------------------------------------
+
+// Tell main which files are open, plus any unsaved text, so they survive a restart.
+// The user's real files are NOT touched — drafts live in VaultPad's state.json.
+async function rememberOpenFiles() {
+    await api.files.remember(
+        openFiles.map((f) => ({ path: f.path, draft: isDirty(f) ? textOf(f) : null })),
+    );
+}
+
+// Same debounce idea as notes: typing in a file updates the drafts ~1 s after you stop.
+const fileMemory = createAutosaver(rememberOpenFiles, 1000);
+
 // ---- Editor -------------------------------------------------------------
 
 const editor = createEditor(editorEl, {
@@ -114,7 +132,8 @@ const editor = createEditor(editorEl, {
             autosaver.poke(); // restart the 1-second countdown
         } else if (currentFile) {
             setSaveState(isDirty(currentFile) ? 'Unsaved changes' : 'Saved ✓');
-            renderFiles(); // update the • in the sidebar
+            renderFiles();     // update the • in the sidebar
+            fileMemory.poke(); // keep the draft up to date
         }
     },
 });
@@ -221,7 +240,11 @@ async function showFile(file) {
     await leaveCurrent();
     currentFile = file;
     editor.setText(file.text);
-    setSaveState(isDirty(file) ? 'Unsaved changes' : 'Saved ✓');
+    if (file.savedText === null) {
+        setSaveState('File missing on disk — Ctrl+S saves it again');
+    } else {
+        setSaveState(isDirty(file) ? 'Unsaved changes' : 'Saved ✓');
+    }
     await refreshSidebar();
     editor.view.focus();
 }
@@ -247,8 +270,21 @@ async function openFileFromDisk() {
             text: result.text,      // what's being edited (kept while the file isn't shown)
         };
         openFiles.push(file);
+        fileMemory.poke(); // remember it for next launch
     }
     await showFile(file);
+}
+
+// At start-up: bring back the files that were open last time, with their drafts.
+async function restoreOpenFiles() {
+    const restored = await api.files.restore();
+    openFiles = restored.map((r) => ({
+        path: r.path,
+        name: fileNameOf(r.path),
+        savedText: r.diskText,                 // null if the file is gone from disk
+        text: r.draft ?? r.diskText ?? '',     // unsaved text if there was some
+    }));
+    renderFiles();
 }
 
 // Write the open file to disk. targetPath null → main shows "Save As".
@@ -264,6 +300,7 @@ async function saveFileTo(targetPath) {
     file.text = text;
     setSaveState('Saved ✓');
     renderFiles();
+    fileMemory.poke(); // saved → the draft is no longer needed
 }
 
 // Ctrl+S
@@ -301,6 +338,7 @@ async function closeFile(path) {
     const wasShown = file === currentFile;
     if (wasShown) currentFile = null; // so leaveCurrent() won't keep its text
     openFiles = openFiles.filter((f) => f !== file);
+    fileMemory.poke(); // forget it (and its draft) for next launch
 
     if (wasShown) {
         await openDefaultNote(); // the editor needs something to show
@@ -334,10 +372,16 @@ newNoteBtn.addEventListener('click', () => createNote().catch(showError));
 
 // ---- Start-up -----------------------------------------------------------
 
-// When the window is closing: save immediately (main waits for this).
-api.onBeforeClose(() => autosaver.flush());
+// When the window is closing: save the note AND remember open files, right now
+// (main waits for this). Promise.all runs both at once and waits for both.
+api.onBeforeClose(() => Promise.all([autosaver.flush(), fileMemory.flush()]));
 
-openDefaultNote().catch((err) => {
+async function start() {
+    await restoreOpenFiles();
+    await openDefaultNote();
+}
+
+start().catch((err) => {
     console.error(err);
     statusEl.textContent = 'Could not load notes ⚠ (see DevTools console)';
 });

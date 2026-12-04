@@ -23,10 +23,14 @@ async function writeAtomic(file, data) {
     await fs.rename(tmp, file);
 }
 
-// A function (not a shared object) so every caller gets a NEW drafts array.
-// If we shared one object, changing one result's drafts would change them all.
+// A function (not a shared object) so every caller gets a NEW openFiles array.
+// If we shared one object, changing one result's array would change them all.
+//   lastNoteId – the note to reopen at start-up
+//   theme      – 'light' or 'dark'
+//   openFiles  – disk files that were open: { path, draft }
+//                draft = unsaved text, or null if the file had no unsaved changes
 function defaultState() {
-    return { lastNoteId: null, theme: 'light', drafts: []};
+    return { lastNoteId: null, theme: 'light', openFiles: [] };
 }
 
 /**
@@ -49,6 +53,28 @@ function createNotesStore(baseDir) {
     async function ensureDir() {
         await fs.mkdir(notesDir, { recursive: true });
     }
+
+    // App state; falls back to defaults if the file is missing or damaged.
+    async function readState() {
+        try {
+            const raw = await fs.readFile(statePath, 'utf8');
+            // Spread: start from defaults, then overwrite with what was saved.
+            // So a field added in a future version still gets its default.
+            return { ...defaultState(), ...JSON.parse(raw) };
+        } catch {
+            return defaultState();
+        }
+    }
+
+    async function writeState(state) {
+        await fs.mkdir(baseDir, { recursive: true });
+        await writeAtomic(statePath, JSON.stringify(state, null, 2));
+    }
+
+    // Every state update waits for the previous one to finish (a queue).
+    // Without it, two updates at the same moment could both read the OLD state,
+    // and the second write would silently undo the first one ("lost update").
+    let stateQueue = Promise.resolve();
 
     return {
         // All notes as small summaries (no text), newest first — for the sidebar.
@@ -100,21 +126,25 @@ function createNotesStore(baseDir) {
             await fs.rm(fileFor(id), { force: true });
         },
 
-        // App state; falls back to defaults if the file is missing or damaged.
-        async readState() {
-            try{
-                const raw = await fs.readFile(statePath, 'utf8');
-                // Spread: start from defaults, then overwrite with what was saved.
-                // So a field added in a future version still gets its default.
-                return { ...defaultState(), ...JSON.parse(raw) };
-            } catch {
-                return defaultState();
-            }
-        },
+        readState,
+        writeState,
 
-        async writeState(state) {
-            await fs.mkdir(baseDir, { recursive: true });
-            await writeAtomic(statePath, JSON.stringify(state, null, 2));
+        /**
+         * Safely change the state: `change` gets the current state and returns the new one.
+         * Updates run one after another, never at the same time.
+         * @param {(state: object) => object} change
+         * @returns {Promise<object>} the new state
+         */
+        updateState(change) {
+            const run = stateQueue.then(async () => {
+                const next = change(await readState());
+                await writeState(next);
+                return next;
+            });
+            // The queue must keep going even if this update fails,
+            // so the queue itself swallows the error (the caller still gets it from `run`).
+            stateQueue = run.catch(() => {});
+            return run;
         },
     };
 }

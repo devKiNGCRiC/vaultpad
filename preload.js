@@ -26,6 +26,8 @@ contextBridge.exposeInMainWorld('vaultpad', {
     files: {
         open: () => ipcRenderer.invoke('files:open'),
         save: (request) => ipcRenderer.invoke('files:save', request),
+        remember: (list) => ipcRenderer.invoke('files:remember', list),
+        restore: () => ipcRenderer.invoke('files:restore'),
     },
 
     // Menu clicks / shortcuts. We pass only the action name (a string) to the page,
